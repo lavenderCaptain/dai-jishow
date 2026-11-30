@@ -2845,7 +2845,47 @@ struct FisheyeGraphView: View {
                 .foregroundStyle(Color.primary.opacity(0.14))
                 .allowsHitTesting(false)
 
-                // Connecting curves from Center Kanji to visible arc bubbles
+                // Subtle orbital arc guide tracks for Curved Dual Arcs
+                if layoutMode == .curvedArcs {
+                    ForEach([UInt8(0), UInt8(1)], id: \.self) { guideSide in
+                        let sideLayout = (guideSide == 0) ? leftLayout : rightLayout
+                        let gCount = sideLayout.placed.count
+                        if gCount > 0 && gCount <= 9 {
+                            let dirX: CGFloat = (guideSide == 0) ? -1.0 : 1.0
+                            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+                            let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 18 : 14))
+                            let minClear = centerDiameter * 0.5 + (isPadPortrait ? 28 : 22) + (isPadPortrait ? 18 : 13)
+                            let guideRx = min(maxHoriz * 0.90, max(minClear + 28, w * 0.36))
+                            let guideRy = min(maxVert * 0.92, guideRx * 1.18)
+                            let deg: CGFloat = gCount <= 3 ? 48.0 : (gCount <= 5 ? 62.0 : (gCount <= 7 ? 72.0 : 78.0))
+                            let spanRad: CGFloat = deg * (.pi / 180.0)
+
+                            Path { p in
+                                let steps = 32
+                                for s in 0...steps {
+                                    let frac = CGFloat(s) / CGFloat(steps)
+                                    let theta = (frac - 0.5) * 2.0 * spanRad
+                                    let pt = CGPoint(
+                                        x: cx + dirX * cos(theta) * guideRx,
+                                        y: cy + sin(theta) * guideRy
+                                    )
+                                    if s == 0 {
+                                        p.move(to: pt)
+                                    } else {
+                                        p.addLine(to: pt)
+                                    }
+                                }
+                            }
+                            .stroke(
+                                Color.primary.opacity((guideSide == 0 ? dimLeft : dimRight) ? 0.04 : 0.14),
+                                style: StrokeStyle(lineWidth: 1.4, lineCap: .round)
+                            )
+                            .allowsHitTesting(false)
+                        }
+                    }
+                }
+
+                // Connecting curves from Center Kanji to visible arc bubbles (subtle; strongest on active node)
                 ForEach(leftLayout.placed + rightLayout.placed) { item in
                     let node = item.node
                     let sideDimmed = (node.side == 0) ? dimLeft : dimRight
@@ -3661,7 +3701,21 @@ struct FisheyeGraphView: View {
         let minRestBubble: CGFloat
         let maxRestBubble: CGFloat
         let focusedBubble: CGFloat
-        if count <= 8 {
+        if layoutMode == .curvedArcs {
+            if count <= 9 {
+                minRestBubble = isPadPortrait ? 44 : 36
+                maxRestBubble = isPadPortrait ? 56 : 44
+                focusedBubble = isPadPortrait ? 68 : 56
+            } else if count <= 16 {
+                minRestBubble = isPadPortrait ? 36 : 29
+                maxRestBubble = isPadPortrait ? 48 : 38
+                focusedBubble = isPadPortrait ? 60 : 50
+            } else {
+                minRestBubble = isPadPortrait ? 30 : 24
+                maxRestBubble = isPadPortrait ? 42 : 33
+                focusedBubble = isPadPortrait ? 54 : 45
+            }
+        } else if count <= 8 {
             minRestBubble = isPadPortrait ? 38 : 30
             maxRestBubble = isPadPortrait ? 58 : 48
             focusedBubble = isPadPortrait ? 68 : 56
@@ -3688,13 +3742,13 @@ struct FisheyeGraphView: View {
                 ringCounts = [inner, mid, count - inner - mid]
             }
         } else {
-            if count <= 5 {
+            if count <= 9 {
                 ringCounts = [count]
-            } else if count <= 14 {
-                let inner = min(5, max(3, Int((Double(count) * 0.38).rounded())))
+            } else if count <= 16 {
+                let inner = min(6, max(4, Int((Double(count) * 0.40).rounded())))
                 ringCounts = [inner, count - inner]
             } else {
-                let inner = 4
+                let inner = 5
                 let mid = min(8, max(6, Int((Double(count - inner) * 0.42).rounded())))
                 ringCounts = [inner, mid, count - inner - mid]
             }
@@ -3763,30 +3817,33 @@ struct FisheyeGraphView: View {
             }
         } else {
             let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
-            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 32 : 22))
-            let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 16 : 12))
+            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+            let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 18 : 14))
+            let primaryRx = min(maxHoriz * 0.90, max(minCenterClear + 28, w * 0.36))
+            let primaryRy = min(maxVert * 0.92, primaryRx * 1.18)
 
             let radiiX: [CGFloat]
             let radiiY: [CGFloat]
             let spanDegs: [CGFloat]
             if ringCounts.count == 1 {
-                radiiX = [min(maxHoriz * 0.92, max(minCenterClear + 22, maxHoriz * 0.78))]
-                radiiY = [maxVert * 0.80]
-                spanDegs = [count <= 3 ? 48.0 : 66.0]
+                radiiX = [primaryRx]
+                radiiY = [primaryRy]
+                let deg: CGFloat = count <= 3 ? 42.0 : (count <= 5 ? 56.0 : (count <= 7 ? 66.0 : 73.0))
+                spanDegs = [deg]
             } else if ringCounts.count == 2 {
-                let rx0 = max(minCenterClear + 6, maxHoriz * 0.55)
-                let ry0 = max(minCenterClear + 14, maxVert * 0.58)
-                let rx1 = min(maxHoriz, max(rx0 + 34, maxHoriz * 0.94))
-                let ry1 = maxVert * 0.93
+                let rx0 = max(minCenterClear + 6, primaryRx * 0.68)
+                let ry0 = max(minCenterClear + 12, primaryRy * 0.72)
+                let rx1 = min(maxHoriz * 0.96, max(rx0 + 40, primaryRx * 1.06))
+                let ry1 = min(maxVert * 0.96, max(ry0 + 42, rx1 * 1.16))
                 radiiX = [rx0, rx1]
                 radiiY = [ry0, ry1]
-                spanDegs = [58.0, 76.0]
+                spanDegs = [58.0, 74.0]
             } else {
-                let rx0 = max(minCenterClear + 4, maxHoriz * 0.46)
-                let ry0 = maxVert * 0.48
-                let rx1 = min(maxHoriz * 0.78, max(rx0 + 30, maxHoriz * 0.72))
-                let ry1 = maxVert * 0.74
-                let rx2 = min(maxHoriz, max(rx1 + 30, maxHoriz * 0.96))
+                let rx0 = max(minCenterClear + 4, maxHoriz * 0.48)
+                let ry0 = maxVert * 0.52
+                let rx1 = min(maxHoriz * 0.80, max(rx0 + 32, maxHoriz * 0.73))
+                let ry1 = maxVert * 0.75
+                let rx2 = min(maxHoriz * 0.98, max(rx1 + 32, maxHoriz * 0.96))
                 let ry2 = maxVert * 0.96
                 radiiX = [rx0, rx1, rx2]
                 radiiY = [ry0, ry1, ry2]
