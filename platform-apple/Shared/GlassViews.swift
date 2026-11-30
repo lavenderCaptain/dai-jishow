@@ -1225,6 +1225,10 @@ struct FisheyeGraphView: View {
 
             let dimLeft = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 0)
             let dimRight = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 1)
+            let boundedBgOffsetX: CGFloat = {
+                guard isBoundedSectorOpen, let activeSide = expandedOverflowSide else { return 0 }
+                return (activeSide == 0 ? 1 : -1) * (centerDiameter * 0.28 + 16)
+            }()
 
             let activeFan: OverflowFanLayout? = {
                 guard isFanOpen, let side = expandedOverflowSide else { return nil }
@@ -1267,7 +1271,8 @@ struct FisheyeGraphView: View {
                 }
                 #endif
 
-                // Subtle orbital arc indicator when Orbit Paging is active
+                ZStack {
+                    // Subtle orbital arc indicator when Orbit Paging is active
                 if behavior == .orbitPaging {
                     #if os(macOS)
                     if leftRegularPages > 1 {
@@ -1460,18 +1465,21 @@ struct FisheyeGraphView: View {
                         label: "Center kanji \(kanji.glyph)",
                         hint: isAnyExpanded ? "Close overflow explorer" : "Open kanji detail for \(kanji.glyph)"
                     )
-                    .opacity(isBoundedSectorOpen ? 0.72 : 1.0)
+                    .opacity(isBoundedSectorOpen ? 0.94 : 1.0)
                     .position(x: cx, y: cy)
                     .zIndex(15)
                 }
 
-                // Subtle center dividing guide line
-                Path { p in
-                    p.move(to: CGPoint(x: cx, y: guideTopY))
-                    p.addLine(to: CGPoint(x: cx, y: max(guideTopY + 12, guideBottomY)))
+                    // Subtle center dividing guide line
+                    Path { p in
+                        p.move(to: CGPoint(x: cx, y: guideTopY))
+                        p.addLine(to: CGPoint(x: cx, y: max(guideTopY + 12, guideBottomY)))
+                    }
+                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
+                    .foregroundStyle(Color.primary.opacity(0.14))
                 }
-                .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
-                .foregroundStyle(Color.primary.opacity(0.14))
+                .frame(width: w, height: h)
+                .offset(x: boundedBgOffsetX)
 
                 // Faint directional hints (← PREFIX + CENTER and CENTER + SUFFIX →)
                 if !isBoundedSectorOpen {
@@ -2753,6 +2761,45 @@ struct FisheyeGraphView: View {
 
         let dimLeft = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 0)
         let dimRight = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 1)
+        let boundedBgOffset: CGSize = {
+            guard isBoundedSectorOpen, let activeSide = expandedOverflowSide else { return .zero }
+            if layoutMode == .hemispheres {
+                let sectorH = max(240, min(h * 0.64, h - 156))
+                if activeSide == 0 {
+                    let apexY = 8 + sectorH
+                    let readoutTop = h - 114
+                    let targetY = min(readoutTop - centerDiameter * 0.5 - 8, max(apexY + centerDiameter * 0.5 + 8, (apexY + readoutTop) * 0.5))
+                    return CGSize(width: 0, height: targetY - cy)
+                } else {
+                    let readoutBottom: CGFloat = 114
+                    let apexY = h - 8 - sectorH
+                    let targetY = max(readoutBottom + centerDiameter * 0.5 + 8, min(apexY - centerDiameter * 0.5 - 8, (readoutBottom + apexY) * 0.5))
+                    return CGSize(width: 0, height: targetY - cy)
+                }
+            } else {
+                let isNarrowPortrait = (h > w && w < 520)
+                let sectorW: CGFloat = isNarrowPortrait
+                    ? max(210, w * 0.58)
+                    : max(170, w * 0.5 - centerDiameter * 0.54 - 8)
+                let sectorCenterY: CGFloat = isNarrowPortrait ? (8 + max(220, h - 142) * 0.5) : cy
+                let shiftY: CGFloat = isNarrowPortrait ? -min(36, max(-24, cy - sectorCenterY)) : 0
+                if isNarrowPortrait {
+                    if activeSide == 0 {
+                        let openMidX = (8 + sectorW + (w - 8)) * 0.5
+                        let targetX = min(w - centerDiameter * 0.5 - 12, max(cx, openMidX))
+                        return CGSize(width: targetX - cx, height: shiftY)
+                    } else {
+                        let sectorMinX = max(8, w - 8 - sectorW)
+                        let openMidX = (8 + sectorMinX) * 0.5
+                        let targetX = max(centerDiameter * 0.5 + 12, min(cx, openMidX))
+                        return CGSize(width: targetX - cx, height: shiftY)
+                    }
+                } else {
+                    let shiftX = (activeSide == 0 ? 1 : -1) * (centerDiameter * 0.28 + 18)
+                    return CGSize(width: shiftX, height: 0)
+                }
+            }
+        }()
 
         let activeFan: OverflowFanLayout? = {
             guard isFanOpen, let side = expandedOverflowSide else { return nil }
@@ -2817,7 +2864,9 @@ struct FisheyeGraphView: View {
                         .allowsHitTesting(false)
                 }
 
-                // Subtle center dividing dashed guide line
+                // Slide background constellation & root kanji clear of bounded selector
+                ZStack {
+                    // Subtle center dividing dashed guide line
                 Path { p in
                     let gap = centerDiameter * 0.5 + 10
                     if layoutMode == .hemispheres {
@@ -3076,10 +3125,13 @@ struct FisheyeGraphView: View {
                         label: "Center kanji \(kanji.glyph)",
                         hint: isAnyExpanded ? "Close overflow explorer" : "Open kanji detail for \(kanji.glyph)"
                     )
-                    .opacity(isBoundedSectorOpen ? 0.72 : 1.0)
+                    .opacity(isBoundedSectorOpen ? 0.94 : 1.0)
                     .position(x: cx, y: cy)
                     .zIndex(18)
                 }
+                }
+                .frame(width: w, height: h)
+                .offset(x: boundedBgOffset.width, y: boundedBgOffset.height)
 
                 // Classic Overflow Fan-out bubbles
                 if let fan = activeFan {
@@ -5075,45 +5127,50 @@ struct FisheyeGraphView: View {
                     }
                 }
 
-                // Header bar inside sector
-                HStack(spacing: 8) {
+                // Header bar inside sector (tucked inside straight upper shoulder so X and title never clip)
+                HStack(spacing: 6) {
                     if side == 0 {
-                        Text("← Prefixes (\(nodes.count))")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 4)
                         Button {
                             collapseOverflow()
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 17))
+                                .font(.system(size: 19))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .djAccessibleControl(label: "Close bounded sector")
+                        Text("Prefixes (\(nodes.count))")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                     } else {
+                        Text("Suffixes (\(nodes.count))")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                         Button {
                             collapseOverflow()
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 17))
+                                .font(.system(size: 19))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .djAccessibleControl(label: "Close bounded sector")
-                        Spacer(minLength: 4)
-                        Text("Suffixes (\(nodes.count)) →")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.primary)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 10)
-                .frame(width: side == 0 ? sectorW * 0.72 : sectorW * 0.72, alignment: side == 0 ? .leading : .trailing)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
                 .frame(maxWidth: .infinity, alignment: side == 0 ? .leading : .trailing)
                 .background(
                     LinearGradient(
-                        colors: [Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), .clear],
+                        colors: [Color.black.opacity(colorScheme == .dark ? 0.32 : 0.07), .clear],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -5301,8 +5358,10 @@ struct FisheyeGraphView: View {
                         collapseOverflow()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 18))
+                            .font(.system(size: 19))
                             .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .djAccessibleControl(label: "Close drawer")
@@ -5790,8 +5849,10 @@ struct FisheyeGraphView: View {
                         collapseOverflow()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 18))
+                            .font(.system(size: 19))
                             .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .djAccessibleControl(label: "Close bounded hemisphere")
