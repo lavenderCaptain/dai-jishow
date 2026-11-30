@@ -1116,8 +1116,19 @@ struct FisheyeGraphView: View {
 
             let dockedShiftX: CGFloat = {
                 guard isDockedSheetOpen, let activeSide = expandedOverflowSide else { return 0 }
-                let mag = min(36, w * 0.045)
-                return activeSide == 0 ? -mag : mag
+                let sheetW = min(460, max(230, w * 0.48))
+                let baseCx = w * 0.5
+                if activeSide == 0 {
+                    let openMaxX = max(8 + 96, w - 8 - sheetW)
+                    let openMidX = (8 + openMaxX) * 0.5
+                    let targetX = max(68, min(baseCx, openMidX))
+                    return targetX - baseCx
+                } else {
+                    let openMinX = min(w - 8 - 96, 8 + sheetW)
+                    let openMidX = (openMinX + (w - 8)) * 0.5
+                    let targetX = min(w - 68, max(baseCx, openMidX))
+                    return targetX - baseCx
+                }
             }()
             let cx = w * 0.5 + dockedShiftX
             let aspectRatio = Float(max(0.5, w / max(1.0, h)))
@@ -1225,6 +1236,12 @@ struct FisheyeGraphView: View {
 
             let dimLeft = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 0)
             let dimRight = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 1)
+            let leftSpanX: CGFloat = (isDockedSheetOpen && expandedOverflowSide == 0)
+                ? min(spanX, max(centerDiameter * 0.5 + nodeDiameter + 20, cx - nodeDiameter * 0.5 - 20))
+                : spanX
+            let rightSpanX: CGFloat = (isDockedSheetOpen && expandedOverflowSide == 1)
+                ? min(spanX, max(centerDiameter * 0.5 + nodeDiameter + 20, w - cx - nodeDiameter * 0.5 - 20))
+                : spanX
             let boundedBgOffsetX: CGFloat = {
                 guard isBoundedSectorOpen, let activeSide = expandedOverflowSide else { return 0 }
                 return (activeSide == 0 ? 1 : -1) * (centerDiameter * 0.28 + 16)
@@ -1299,7 +1316,7 @@ struct FisheyeGraphView: View {
                 #if os(macOS)
                 ForEach(orbitItems) { item in
                     let node = item.node
-                    let nx = cx + item.normX * spanX
+                    let nx = cx + item.normX * (node.side == 0 ? leftSpanX : rightSpanX)
                     let ny = cy + item.normY * spanY
                     let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                     let isHighlighted = !sideDimmed && activeInspectorNode?.id == node.id
@@ -1319,7 +1336,7 @@ struct FisheyeGraphView: View {
 
                 ForEach(orbitItems) { item in
                     let node = item.node
-                    let nx = cx + item.normX * spanX
+                    let nx = cx + item.normX * (node.side == 0 ? leftSpanX : rightSpanX)
                     let ny = cy + item.normY * spanY
                     let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                     fisheyeNodeBubbleView(
@@ -1373,7 +1390,7 @@ struct FisheyeGraphView: View {
                 } else {
                     ForEach(orbitItems) { item in
                         let node = item.node
-                        let nx = cx + item.normX * spanX
+                        let nx = cx + item.normX * (node.side == 0 ? leftSpanX : rightSpanX)
                         let ny = cy + item.normY * spanY
                         let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                         let isHighlighted = !sideDimmed && activeInspectorNode?.id == node.id
@@ -1393,7 +1410,7 @@ struct FisheyeGraphView: View {
 
                     ForEach(orbitItems) { item in
                         let node = item.node
-                        let nx = cx + item.normX * spanX
+                        let nx = cx + item.normX * (node.side == 0 ? leftSpanX : rightSpanX)
                         let ny = cy + item.normY * spanY
                         let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                         fisheyeNodeBubbleView(
@@ -2127,12 +2144,11 @@ struct FisheyeGraphView: View {
         let sinOuter = sin(outerMaxAngleDeg * .pi / 180.0)
         let ryOuter = min(h * 0.44, maxVertDisp / max(0.5, sinOuter))
 
-        let maxHorizExtent = max(centerDiameter * 0.8 + 48.0, cx - (nodeBaseRadius * 1.12 + 20.0))
+        let maxHorizExtentLeft = max(centerDiameter * 0.8 + 48.0, cx - (nodeBaseRadius * 1.12 + 20.0))
+        let maxHorizExtentRight = max(centerDiameter * 0.8 + 48.0, w - cx - (nodeBaseRadius * 1.12 + 20.0))
         let desiredRx = min(ryOuter * 2.15, max(ryOuter * 1.85, ryOuter * 1.98))
-        let rxOuter = min(maxHorizExtent, desiredRx)
 
         let minCenterClear = centerDiameter * 0.5 + nodeBaseRadius + 24.0
-        let rxInner = max(minCenterClear, rxOuter * 0.53)
         let ryInner = max(46.0, ryOuter * 0.62)
 
         func baseScale(for tier: UInt8) -> CGFloat {
@@ -2148,6 +2164,8 @@ struct FisheyeGraphView: View {
             let count = sideNodes.count
             guard count > 0 else { return [] }
             let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
+            let rxOuter = min(side == 0 ? maxHorizExtentLeft : maxHorizExtentRight, desiredRx)
+            let rxInner = max(minCenterClear, rxOuter * 0.53)
 
             // Split 7/8 nodes into 3+4 (at 7) or 4+4 (at 8) or 3+3 (at 6)
             let innerCount: Int
@@ -2700,24 +2718,48 @@ struct FisheyeGraphView: View {
         let bottomSafeY = max(topSafeY + 200, h - inspectorReservedHeight - inspectorBottomPad - (isPadPortrait ? 12 : 8))
         let canvasH = max(200, bottomSafeY - topSafeY)
 
-        let dockedShiftX: CGFloat = {
-            guard isDockedSheetOpen, layoutMode == .curvedArcs, let activeSide = expandedOverflowSide else { return 0 }
-            let mag = min(28, w * 0.05)
-            return activeSide == 0 ? -mag : mag
-        }()
-        let dockedShiftY: CGFloat = {
-            guard isDockedSheetOpen, layoutMode == .hemispheres, let activeSide = expandedOverflowSide else { return 0 }
-            let mag = min(96, canvasH * 0.16)
-            return activeSide == 0 ? -mag : mag
-        }()
-
-        let cx = w * 0.5 + dockedShiftX
-        let cy = topSafeY + canvasH * 0.50 + dockedShiftY
-
         let maxVisibleCount = max((leftOverride ?? Array(leftAllNodes.prefix(pageSize))).count,
                                   (rightOverride ?? Array(rightAllNodes.prefix(pageSize))).count)
         let centerDiameter: CGFloat = isPadPortrait ? 122 : (maxVisibleCount >= 16 ? 86 : 96)
         let centerGlyphSize: CGFloat = centerDiameter * 0.43
+
+        let dockedShiftX: CGFloat = {
+            guard isDockedSheetOpen, layoutMode == .curvedArcs, let activeSide = expandedOverflowSide else { return 0 }
+            let isNarrowPortrait = (h > w && w < 520)
+            let sheetW = isNarrowPortrait ? min(300, max(226, w * 0.58)) : min(460, max(230, w * 0.48))
+            let baseCx = w * 0.5
+            if activeSide == 0 {
+                let openMaxX = max(8 + centerDiameter, w - 8 - sheetW)
+                let openMidX = (8 + openMaxX) * 0.5
+                let targetX = max(centerDiameter * 0.5 + 10, min(baseCx, openMidX))
+                return targetX - baseCx
+            } else {
+                let openMinX = min(w - 8 - centerDiameter, 8 + sheetW)
+                let openMidX = (openMinX + (w - 8)) * 0.5
+                let targetX = min(w - centerDiameter * 0.5 - 10, max(baseCx, openMidX))
+                return targetX - baseCx
+            }
+        }()
+        let dockedShiftY: CGFloat = {
+            guard isDockedSheetOpen, layoutMode == .hemispheres, let activeSide = expandedOverflowSide else { return 0 }
+            let topClearance: CGFloat = portraitControlsHeight + (isPadPortrait ? 18 : 12)
+            let sheetH: CGFloat = max(240, (h - topClearance) * 0.56)
+            let baseCy = topSafeY + canvasH * 0.50
+            if activeSide == 0 {
+                let sheetTop = h - 8 - sheetH
+                let openMidY = (topSafeY + sheetTop) * 0.5
+                let targetY = max(topSafeY + centerDiameter * 0.5 + 6, min(sheetTop - centerDiameter * 0.5 - 10, openMidY))
+                return targetY - baseCy
+            } else {
+                let sheetBottom = topClearance + sheetH
+                let openMidY = (sheetBottom + bottomSafeY) * 0.5
+                let targetY = min(bottomSafeY - centerDiameter * 0.5 - 6, max(sheetBottom + centerDiameter * 0.5 + 10, openMidY))
+                return targetY - baseCy
+            }
+        }()
+
+        let cx = w * 0.5 + dockedShiftX
+        let cy = topSafeY + canvasH * 0.50 + dockedShiftY
 
         let leftLayout = computePortraitArcLayout(
             side: 0,
@@ -2904,12 +2946,20 @@ struct FisheyeGraphView: View {
                         let gCount = sideLayout.placed.count
                         if gCount > 0 && gCount <= 9 {
                             let dirX: CGFloat = (guideSide == 0) ? -1.0 : 1.0
-                            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+                            let availEdge = (guideSide == 0)
+                                ? (cx - (isPadPortrait ? 26 : 16))
+                                : (w - cx - (isPadPortrait ? 26 : 16))
+                            let baseMaxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+                            let maxHoriz = min(baseMaxHoriz, max(centerDiameter * 0.56, availEdge))
+                            let isHorizCompressed = maxHoriz < baseMaxHoriz * 0.72
                             let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 18 : 14))
                             let minClear = centerDiameter * 0.5 + (isPadPortrait ? 28 : 22) + (isPadPortrait ? 18 : 13)
                             let guideRx = min(maxHoriz * 0.90, max(minClear + 28, w * 0.36))
-                            let guideRy = min(maxVert * 0.92, guideRx * 1.18)
-                            let deg: CGFloat = gCount <= 3 ? 48.0 : (gCount <= 5 ? 62.0 : (gCount <= 7 ? 72.0 : 78.0))
+                            let guideRy = isHorizCompressed
+                                ? min(maxVert * 0.94, max(guideRx * 1.18, maxVert * 0.80))
+                                : min(maxVert * 0.92, guideRx * 1.18)
+                            let baseDeg: CGFloat = gCount <= 3 ? 48.0 : (gCount <= 5 ? 62.0 : (gCount <= 7 ? 72.0 : 78.0))
+                            let deg: CGFloat = isHorizCompressed ? min(84.0, baseDeg + 8.0) : baseDeg
                             let spanRad: CGFloat = deg * (.pi / 180.0)
 
                             Path { p in
@@ -3038,6 +3088,7 @@ struct FisheyeGraphView: View {
                                 Text("↑ PREFIX")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color.primary.opacity(portraitScrubSide == 0 ? 0.88 : 0.48))
+                                    .opacity(isDockedSheetOpen && expandedOverflowSide == 1 ? 0 : 1)
                                 Spacer()
                             }
                             .padding(.horizontal, isPadPortrait ? 28 : 16)
@@ -3049,6 +3100,7 @@ struct FisheyeGraphView: View {
                                 Text("↓ SUFFIX")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color.primary.opacity(portraitScrubSide == 1 ? 0.88 : 0.48))
+                                    .opacity(isDockedSheetOpen && expandedOverflowSide == 0 ? 0 : 1)
                                 Spacer()
                             }
                             .padding(.horizontal, isPadPortrait ? 28 : 16)
@@ -3060,10 +3112,12 @@ struct FisheyeGraphView: View {
                             Text("← PREFIX")
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(Color.primary.opacity(portraitScrubSide == 0 ? 0.88 : 0.48))
+                                .opacity(isDockedSheetOpen && expandedOverflowSide == 1 ? 0 : 1)
                             Spacer()
                             Text("SUFFIX →")
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(Color.primary.opacity(portraitScrubSide == 1 ? 0.88 : 0.48))
+                                .opacity(isDockedSheetOpen && expandedOverflowSide == 0 ? 0 : 1)
                         }
                         .padding(.horizontal, isPadPortrait ? 32 : 16)
                         .padding(.top, portraitControlsHeight + (isPadPortrait ? 18 : 14))
@@ -3872,10 +3926,17 @@ struct FisheyeGraphView: View {
             }
         } else {
             let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
-            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+            let availEdge = (side == 0)
+                ? (cx - (isPadPortrait ? 26 : 16))
+                : (w - cx - (isPadPortrait ? 26 : 16))
+            let baseMaxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+            let maxHoriz = min(baseMaxHoriz, max(centerDiameter * 0.56, availEdge))
+            let isHorizCompressed = maxHoriz < baseMaxHoriz * 0.72
             let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 18 : 14))
             let primaryRx = min(maxHoriz * 0.90, max(minCenterClear + 28, w * 0.36))
-            let primaryRy = min(maxVert * 0.92, primaryRx * 1.18)
+            let primaryRy = isHorizCompressed
+                ? min(maxVert * 0.94, max(primaryRx * 1.18, maxVert * 0.80))
+                : min(maxVert * 0.92, primaryRx * 1.18)
 
             let radiiX: [CGFloat]
             let radiiY: [CGFloat]
@@ -3883,26 +3944,29 @@ struct FisheyeGraphView: View {
             if ringCounts.count == 1 {
                 radiiX = [primaryRx]
                 radiiY = [primaryRy]
-                let deg: CGFloat = count <= 3 ? 42.0 : (count <= 5 ? 56.0 : (count <= 7 ? 66.0 : 73.0))
+                let baseDeg: CGFloat = count <= 3 ? 42.0 : (count <= 5 ? 56.0 : (count <= 7 ? 66.0 : 73.0))
+                let deg: CGFloat = isHorizCompressed ? min(82.0, baseDeg + 10.0) : baseDeg
                 spanDegs = [deg]
             } else if ringCounts.count == 2 {
-                let rx0 = max(minCenterClear + 6, primaryRx * 0.68)
-                let ry0 = max(minCenterClear + 12, primaryRy * 0.72)
-                let rx1 = min(maxHoriz * 0.96, max(rx0 + 40, primaryRx * 1.06))
-                let ry1 = min(maxVert * 0.96, max(ry0 + 42, rx1 * 1.16))
+                let rx0 = min(maxHoriz * 0.72, max(minCenterClear + 6, primaryRx * 0.68))
+                let ry0 = isHorizCompressed
+                    ? min(maxVert * 0.78, max(minCenterClear + 12, primaryRy * 0.72))
+                    : max(minCenterClear + 12, primaryRy * 0.72)
+                let rx1 = min(maxHoriz * 0.96, max(rx0 + (isHorizCompressed ? 16 : 40), primaryRx * 1.06))
+                let ry1 = min(maxVert * 0.96, max(ry0 + (isHorizCompressed ? 34 : 42), rx1 * 1.16))
                 radiiX = [rx0, rx1]
                 radiiY = [ry0, ry1]
-                spanDegs = [58.0, 74.0]
+                spanDegs = isHorizCompressed ? [64.0, 82.0] : [58.0, 74.0]
             } else {
-                let rx0 = max(minCenterClear + 4, maxHoriz * 0.48)
-                let ry0 = maxVert * 0.52
-                let rx1 = min(maxHoriz * 0.80, max(rx0 + 32, maxHoriz * 0.73))
-                let ry1 = maxVert * 0.75
-                let rx2 = min(maxHoriz * 0.98, max(rx1 + 32, maxHoriz * 0.96))
+                let rx0 = min(maxHoriz * 0.56, max(minCenterClear + 4, maxHoriz * 0.48))
+                let ry0 = maxVert * 0.54
+                let rx1 = min(maxHoriz * 0.80, max(rx0 + (isHorizCompressed ? 14 : 32), maxHoriz * 0.73))
+                let ry1 = maxVert * 0.76
+                let rx2 = min(maxHoriz * 0.98, max(rx1 + (isHorizCompressed ? 12 : 32), maxHoriz * 0.96))
                 let ry2 = maxVert * 0.96
                 radiiX = [rx0, rx1, rx2]
                 radiiY = [ry0, ry1, ry2]
-                spanDegs = [56.0, 72.0, 82.0]
+                spanDegs = isHorizCompressed ? [62.0, 78.0, 86.0] : [56.0, 72.0, 82.0]
             }
 
             for i in 0..<count {
