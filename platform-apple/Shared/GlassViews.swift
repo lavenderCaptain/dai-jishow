@@ -1056,6 +1056,9 @@ struct FisheyeGraphView: View {
     @State private var sectorPanOffset: CGSize = .zero
     @State private var sectorDragBaseOffset: CGSize = .zero
     @State private var sectorFocusPoint: CGPoint?
+    @State private var isDraggingSectorScrollbar: Bool = false
+    @State private var isHoveringSectorScrollbar: Bool = false
+    @State private var sectorScrollbarAnchorProgress: CGFloat?
     @State private var sheetSearchQuery: String = ""
     @State private var sheetSelectedTier: UInt8?
     @State private var leftOrbitPage: Int = 0
@@ -4684,6 +4687,152 @@ struct FisheyeGraphView: View {
         .zIndex(45)
     }
 
+    private enum BoundedScrollbarEdge {
+        case leading
+        case trailing
+    }
+
+    private func boundedSectorBaseX(
+        col: Int,
+        cols: Int,
+        curveSpan: CGFloat,
+        sectorW: CGFloat,
+        side: UInt8,
+        hasScrollbar: Bool
+    ) -> CGFloat {
+        let scrollGutterInset: CGFloat = hasScrollbar ? 50 : 26
+        let curvedEdgeInset: CGFloat = hasScrollbar ? 22 : 26
+        let availW = max(64, sectorW * curveSpan - scrollGutterInset - curvedEdgeInset)
+        let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+        return side == 0
+            ? (scrollGutterInset + colFrac * availW)
+            : ((sectorW - scrollGutterInset) - colFrac * availW)
+    }
+
+    private func boundedHemisphereBaseX(
+        col: Int,
+        cols: Int,
+        curveSpan: CGFloat,
+        sectorW: CGFloat,
+        hasScrollbar: Bool
+    ) -> CGFloat {
+        let spanW = sectorW * curveSpan
+        let shapeLeft = (sectorW - spanW) * 0.5
+        let shapeRight = shapeLeft + spanW
+        let minX = shapeLeft + 24
+        let maxRightEdge = hasScrollbar ? (sectorW - 50) : (sectorW - 24)
+        let maxX = max(minX + 64, min(shapeRight - 24, maxRightEdge))
+        let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+        return minX + colFrac * (maxX - minX)
+    }
+
+    @ViewBuilder
+    private func boundedSectorScrollbar(
+        edge: BoundedScrollbarEdge,
+        sectorW: CGFloat,
+        trackTop: CGFloat,
+        trackHeight: CGFloat,
+        viewHeight: CGFloat,
+        contentHeight: CGFloat,
+        maxPanUp: CGFloat,
+        clampedPanY: CGFloat
+    ) -> some View {
+        let progress = min(1.0, max(0.0, -clampedPanY / maxPanUp))
+        let safeTrackH = max(44, trackHeight)
+        let thumbH = min(safeTrackH, max(36, safeTrackH * (viewHeight / max(viewHeight, contentHeight))))
+        let thumbRange = max(1.0, safeTrackH - thumbH)
+        let thumbTop = progress * thumbRange
+        let isActive = isDraggingSectorScrollbar || isHoveringSectorScrollbar
+        let barW: CGFloat = isDraggingSectorScrollbar ? 10 : (isHoveringSectorScrollbar ? 8 : 6)
+        let hitW: CGFloat = 38
+        let hitH: CGFloat = safeTrackH + 16
+        let hitCenterX: CGFloat = edge == .leading ? (hitW * 0.5) : (sectorW - hitW * 0.5)
+        let hitCenterY: CGFloat = trackTop + safeTrackH * 0.5
+        let trackCenterOffsetX: CGFloat = edge == .leading ? -4 : 4
+
+        ZStack(alignment: .top) {
+            Capsule()
+                .fill(Color.primary.opacity(colorScheme == .dark ? (isActive ? 0.22 : 0.14) : (isActive ? 0.16 : 0.09)))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.cyan.opacity(isActive ? 0.45 : 0.22), lineWidth: 0.75)
+                )
+                .frame(width: barW, height: safeTrackH)
+                .offset(x: trackCenterOffsetX, y: 8)
+
+            Capsule()
+                .fill(Color.cyan.opacity(isDraggingSectorScrollbar ? 0.96 : (isHoveringSectorScrollbar ? 0.88 : 0.76)))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(isDraggingSectorScrollbar ? 0.55 : 0.28), lineWidth: 0.8)
+                )
+                .shadow(color: Color.cyan.opacity(isDraggingSectorScrollbar ? 0.55 : 0.20), radius: isDraggingSectorScrollbar ? 6 : 2)
+                .frame(width: barW, height: thumbH)
+                .offset(x: trackCenterOffsetX, y: 8 + thumbTop)
+        }
+        .frame(width: hitW, height: hitH, alignment: .top)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            isHoveringSectorScrollbar = hovering
+        }
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .onChanged { value in
+                    if sectorScrollbarAnchorProgress == nil {
+                        isDraggingSectorScrollbar = true
+                        sectorFocusPoint = nil
+                        engine.hoveredFisheyeNode = nil
+                        let startLocalY = value.startLocation.y - 8
+                        let curProgress = min(1.0, max(0.0, -sectorPanOffset.height / maxPanUp))
+                        let curThumbCenter = curProgress * thumbRange + thumbH * 0.5
+                        if abs(startLocalY - curThumbCenter) <= max(26, thumbH * 0.6) {
+                            sectorScrollbarAnchorProgress = curProgress
+                        } else {
+                            let jumpProgress = min(1.0, max(0.0, (startLocalY - thumbH * 0.5) / thumbRange))
+                            sectorScrollbarAnchorProgress = jumpProgress
+                            let jumpY = -jumpProgress * maxPanUp
+                            sectorPanOffset = CGSize(width: 0, height: jumpY)
+                            sectorDragBaseOffset = sectorPanOffset
+                        }
+                    }
+
+                    let anchor = sectorScrollbarAnchorProgress ?? min(1.0, max(0.0, -sectorPanOffset.height / maxPanUp))
+                    let deltaProgress = value.translation.height / thumbRange
+                    let nextProgress = min(1.0, max(0.0, anchor + deltaProgress))
+                    let nextY = -nextProgress * maxPanUp
+                    sectorPanOffset = CGSize(width: 0, height: nextY)
+                    sectorDragBaseOffset = sectorPanOffset
+                }
+                .onEnded { _ in
+                    let clamped = min(0, max(-maxPanUp, sectorPanOffset.height))
+                    isDraggingSectorScrollbar = false
+                    sectorScrollbarAnchorProgress = nil
+                    sectorPanOffset = CGSize(width: 0, height: clamped)
+                    sectorDragBaseOffset = sectorPanOffset
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Kanji list scrollbar")
+        .accessibilityValue("\(Int(round(progress * 100)))%")
+        .accessibilityAdjustableAction { direction in
+            let step = max(viewHeight * 0.35, 60)
+            switch direction {
+            case .increment:
+                let nextY = min(0, max(-maxPanUp, sectorPanOffset.height - step))
+                sectorPanOffset = CGSize(width: 0, height: nextY)
+                sectorDragBaseOffset = sectorPanOffset
+            case .decrement:
+                let nextY = min(0, max(-maxPanUp, sectorPanOffset.height + step))
+                sectorPanOffset = CGSize(width: 0, height: nextY)
+                sectorDragBaseOffset = sectorPanOffset
+            @unknown default:
+                break
+            }
+        }
+        .position(x: hitCenterX, y: hitCenterY)
+        .zIndex(50)
+    }
+
     @ViewBuilder
     private func boundedSectorOverlay(
         side: UInt8,
@@ -4714,6 +4863,7 @@ struct FisheyeGraphView: View {
         let viewH = max(60, sectorH - headerH - 12)
         let contentH = CGFloat(totalRows) * rowPitch + 16
         let maxPanUp = max(0, contentH - viewH)
+        let hasScrollbar = maxPanUp > 0
         let clampedPanY = min(18, max(-(maxPanUp + 18), sectorPanOffset.height))
         let baseBubble: CGFloat = isNarrowPortrait ? 33 : (isCompactHeight ? 35 : 41)
         let sectorCenterX = sectorX + sectorW * 0.5
@@ -4745,12 +4895,14 @@ struct FisheyeGraphView: View {
                             let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
                             let clampedNY = min(1.0, max(-1.0, ny))
                             let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
-                            let edgeInset: CGFloat = 26
-                            let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
-                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
-                            let baseX = side == 0
-                                ? (edgeInset + colFrac * availW)
-                                : ((sectorW - edgeInset) - colFrac * availW)
+                            let baseX = boundedSectorBaseX(
+                                col: col,
+                                cols: cols,
+                                curveSpan: curveSpan,
+                                sectorW: sectorW,
+                                side: side,
+                                hasScrollbar: hasScrollbar
+                            )
 
                             let edgeScale = max(0.72, 1.0 - 0.22 * pow(abs(clampedNY), 2.2))
                             let lensScaleAndPos: (CGPoint, CGFloat, Double) = {
@@ -4830,6 +4982,13 @@ struct FisheyeGraphView: View {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .local)
                         .onChanged { value in
+                            guard !isDraggingSectorScrollbar else { return }
+                            if hasScrollbar && value.startLocation.y >= headerH + 2 {
+                                let inScrollbarGutter = side == 0
+                                    ? (value.startLocation.x <= 40)
+                                    : (value.startLocation.x >= sectorW - 40)
+                                if inScrollbarGutter { return }
+                            }
                             let newY = min(18, max(-(maxPanUp + 18), sectorDragBaseOffset.height + value.translation.height))
                             sectorPanOffset = CGSize(width: 0, height: newY)
                             sectorFocusPoint = value.location
@@ -4844,10 +5003,14 @@ struct FisheyeGraphView: View {
                                 let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
                                 let clampedNY = min(1.0, max(-1.0, ny))
                                 let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
-                                let edgeInset: CGFloat = 26
-                                let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
-                                let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
-                                let baseX = side == 0 ? (edgeInset + colFrac * availW) : ((sectorW - edgeInset) - colFrac * availW)
+                                let baseX = boundedSectorBaseX(
+                                    col: col,
+                                    cols: cols,
+                                    curveSpan: curveSpan,
+                                    sectorW: sectorW,
+                                    side: side,
+                                    hasScrollbar: hasScrollbar
+                                )
                                 let d = hypot(baseX - value.location.x, rawY - value.location.y)
                                 if d <= 38 && d < bestDist {
                                     bestDist = d
@@ -4860,6 +5023,7 @@ struct FisheyeGraphView: View {
                             }
                         }
                         .onEnded { _ in
+                            guard !isDraggingSectorScrollbar else { return }
                             let clamped = min(0, max(-maxPanUp, sectorPanOffset.height))
                             djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
                                 sectorPanOffset = CGSize(width: 0, height: clamped)
@@ -4872,6 +5036,11 @@ struct FisheyeGraphView: View {
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let loc):
+                        if isDraggingSectorScrollbar || isHoveringSectorScrollbar {
+                            sectorFocusPoint = nil
+                            engine.hoveredFisheyeNode = nil
+                            return
+                        }
                         sectorFocusPoint = loc
                         var bestNode: FisheyeNode?
                         var bestDist: CGFloat = .greatestFiniteMagnitude
@@ -4883,10 +5052,14 @@ struct FisheyeGraphView: View {
                             let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
                             let clampedNY = min(1.0, max(-1.0, ny))
                             let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
-                            let edgeInset: CGFloat = 26
-                            let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
-                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
-                            let baseX = side == 0 ? (edgeInset + colFrac * availW) : ((sectorW - edgeInset) - colFrac * availW)
+                            let baseX = boundedSectorBaseX(
+                                col: col,
+                                cols: cols,
+                                curveSpan: curveSpan,
+                                sectorW: sectorW,
+                                side: side,
+                                hasScrollbar: hasScrollbar
+                            )
                             let d = hypot(baseX - loc.x, rawY - loc.y)
                             if d <= 34 && d < bestDist {
                                 bestDist = d
@@ -4946,17 +5119,18 @@ struct FisheyeGraphView: View {
                     )
                 )
 
-                // Slim vertical scroll indicator along straight outer edge when scrollable
-                if maxPanUp > 0 {
-                    let progress = min(1.0, max(0.0, -clampedPanY / maxPanUp))
-                    let trackH = max(40, sectorH - headerH - 36)
-                    let thumbH = max(24, trackH * (viewH / contentH))
-                    let thumbY = headerH + 14 + progress * (trackH - thumbH)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.cyan.opacity(0.65))
-                        .frame(width: 3, height: thumbH)
-                        .position(x: side == 0 ? 5 : (sectorW - 5), y: thumbY + thumbH * 0.5)
-                        .allowsHitTesting(false)
+                // Touchable vertical scrollbar gutter along straight outer edge when scrollable
+                if hasScrollbar {
+                    boundedSectorScrollbar(
+                        edge: side == 0 ? .leading : .trailing,
+                        sectorW: sectorW,
+                        trackTop: headerH + 8,
+                        trackHeight: max(44, sectorH - headerH - 24),
+                        viewHeight: viewH,
+                        contentHeight: contentH,
+                        maxPanUp: maxPanUp,
+                        clampedPanY: clampedPanY
+                    )
                 }
             }
             .frame(width: sectorW, height: sectorH)
@@ -5434,8 +5608,16 @@ struct FisheyeGraphView: View {
         let viewH = max(60, sectorH - headerH - 16)
         let contentH = CGFloat(totalRows) * rowPitch + 20
         let maxPanUp = max(0, contentH - viewH)
+        let hasScrollbar = maxPanUp > 0
         let clampedPanY = min(18, max(-(maxPanUp + 18), sectorPanOffset.height))
         let baseBubble: CGFloat = isPadPortrait ? 40 : 34
+        let hemiTrackTop: CGFloat = side == 0
+            ? (headerH + 8)
+            : min(sectorH - headerH - 68, sectorH * 0.44)
+        let hemiTrackBottom: CGFloat = side == 0
+            ? max(hemiTrackTop + 60, sectorH * 0.56)
+            : (sectorH - headerH - 8)
+        let hemiTrackH: CGFloat = max(56, hemiTrackBottom - hemiTrackTop)
 
         let oppW: CGFloat = min(440, max(240, w - 28))
         let oppCenterX: CGFloat = w * 0.5
@@ -5458,11 +5640,13 @@ struct FisheyeGraphView: View {
                                 ? max(0, (rawY - sectorH * 0.42) / max(1, sectorH * 0.58))
                                 : max(0, ((sectorH * 0.58) - rawY) / max(1, sectorH * 0.58))
                             let curveSpan = max(0.38, 1.0 - 0.56 * curveDepth * curveDepth)
-                            let edgeInset: CGFloat = 24
-                            let availW = max(84, sectorW * curveSpan - edgeInset * 2.0)
-                            let leftEdge = (sectorW - availW) * 0.5
-                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
-                            let baseX = leftEdge + colFrac * availW
+                            let baseX = boundedHemisphereBaseX(
+                                col: col,
+                                cols: cols,
+                                curveSpan: curveSpan,
+                                sectorW: sectorW,
+                                hasScrollbar: hasScrollbar
+                            )
 
                             let edgeScale = max(0.76, 1.0 - 0.18 * curveDepth * curveDepth)
                             let lensScaleAndPos: (CGPoint, CGFloat, Double) = {
@@ -5543,6 +5727,14 @@ struct FisheyeGraphView: View {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .local)
                         .onChanged { value in
+                            guard !isDraggingSectorScrollbar else { return }
+                            if hasScrollbar
+                                && value.startLocation.x >= sectorW - 40
+                                && value.startLocation.y >= hemiTrackTop - 8
+                                && value.startLocation.y <= hemiTrackTop + hemiTrackH + 8
+                            {
+                                return
+                            }
                             let newY = min(18, max(-(maxPanUp + 18), sectorDragBaseOffset.height + value.translation.height))
                             sectorPanOffset = CGSize(width: 0, height: newY)
                             sectorFocusPoint = value.location
@@ -5558,11 +5750,13 @@ struct FisheyeGraphView: View {
                                     ? max(0, (rawY - sectorH * 0.42) / max(1, sectorH * 0.58))
                                     : max(0, ((sectorH * 0.58) - rawY) / max(1, sectorH * 0.58))
                                 let curveSpan = max(0.38, 1.0 - 0.56 * curveDepth * curveDepth)
-                                let edgeInset: CGFloat = 24
-                                let availW = max(84, sectorW * curveSpan - edgeInset * 2.0)
-                                let leftEdge = (sectorW - availW) * 0.5
-                                let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
-                                let baseX = leftEdge + colFrac * availW
+                                let baseX = boundedHemisphereBaseX(
+                                    col: col,
+                                    cols: cols,
+                                    curveSpan: curveSpan,
+                                    sectorW: sectorW,
+                                    hasScrollbar: hasScrollbar
+                                )
                                 let d = hypot(baseX - value.location.x, rawY - value.location.y)
                                 if d <= 38 && d < bestDist {
                                     bestDist = d
@@ -5575,6 +5769,7 @@ struct FisheyeGraphView: View {
                             }
                         }
                         .onEnded { _ in
+                            guard !isDraggingSectorScrollbar else { return }
                             let clamped = min(0, max(-maxPanUp, sectorPanOffset.height))
                             djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
                                 sectorPanOffset = CGSize(width: 0, height: clamped)
@@ -5604,6 +5799,20 @@ struct FisheyeGraphView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == 0 ? .top : .bottom)
+
+                // Touchable vertical scrollbar gutter along straight right edge when scrollable
+                if hasScrollbar {
+                    boundedSectorScrollbar(
+                        edge: .trailing,
+                        sectorW: sectorW,
+                        trackTop: hemiTrackTop,
+                        trackHeight: hemiTrackH,
+                        viewHeight: viewH,
+                        contentHeight: contentH,
+                        maxPanUp: maxPanUp,
+                        clampedPanY: clampedPanY
+                    )
+                }
             }
             .frame(width: sectorW, height: sectorH)
             .clipShape(BoundedHemisphereShape(side: side, cornerRadius: 24))
@@ -5860,6 +6069,9 @@ struct FisheyeGraphView: View {
                         sectorPanOffset = .zero
                         sectorDragBaseOffset = .zero
                         sectorFocusPoint = nil
+                        isDraggingSectorScrollbar = false
+                        isHoveringSectorScrollbar = false
+                        sectorScrollbarAnchorProgress = nil
                         sheetSearchQuery = ""
                         sheetSelectedTier = nil
                         engine.isFisheyeChromeHidden = (behavior == .boundedSector)
@@ -5984,6 +6196,9 @@ struct FisheyeGraphView: View {
                 sectorPanOffset = .zero
                 sectorDragBaseOffset = .zero
                 sectorFocusPoint = nil
+                isDraggingSectorScrollbar = false
+                isHoveringSectorScrollbar = false
+                sectorScrollbarAnchorProgress = nil
                 sheetSearchQuery = ""
                 sheetSelectedTier = nil
                 engine.isFisheyeChromeHidden = false
