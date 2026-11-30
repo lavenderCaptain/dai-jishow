@@ -666,6 +666,7 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
     case boundedSector = "boundedSector"
     case dockedSheet = "dockedSheet"
     case orbitPaging = "orbitPaging"
+    case detailedList = "detailedList"
     case radialFan = "radialFan"
 
     var id: String { rawValue }
@@ -675,6 +676,7 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
         case .boundedSector: return "Bounded Sector"
         case .dockedSheet:   return "Docked Sheet"
         case .orbitPaging:   return "Orbit Paging"
+        case .detailedList:  return "Full Detailed List"
         case .radialFan:     return "Classic Fan"
         }
     }
@@ -684,6 +686,7 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
         case .boundedSector: return "Sector"
         case .dockedSheet:   return "Sheet"
         case .orbitPaging:   return "Orbit Paging"
+        case .detailedList:  return "Detailed List"
         case .radialFan:     return "Fan"
         }
     }
@@ -693,6 +696,7 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
         case .boundedSector: return "circle.lefthalf.filled"
         case .dockedSheet:   return "sidebar.right"
         case .orbitPaging:   return "arrow.triangle.2.circlepath"
+        case .detailedList:  return "list.bullet.rectangle.portrait"
         case .radialFan:     return "sparkles"
         }
     }
@@ -702,6 +706,7 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
         case .boundedSector: return "Pannable half-screen fisheye grid clipped to the active side"
         case .dockedSheet:   return "Searchable tier-grouped drawer on the opposite half"
         case .orbitPaging:   return "Page batches of kanji directly in the main elliptical orbit"
+        case .detailedList:  return "Full modal list with compound words, readings, and glosses"
         case .radialFan:     return "Original concentric radial fan-out rings"
         }
     }

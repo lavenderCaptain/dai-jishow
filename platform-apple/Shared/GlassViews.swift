@@ -3452,7 +3452,7 @@ struct FisheyeGraphView: View {
 
     @ViewBuilder
     private func portraitOverflowSheet(side: UInt8) -> some View {
-        let allNodes = (engine.fisheyeNodes + engine.overflowPreviewNodes).filter { $0.side == side }
+        let allNodes = allSideNodes(side: side)
         let title = side == 0 ? "All Prefix Compounds (\(allNodes.count))" : "All Suffix Compounds (\(allNodes.count))"
 
         NavigationStack {
@@ -3515,6 +3515,9 @@ struct FisheyeGraphView: View {
                 }
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 520)
+        #endif
         .presentationDetents([.medium, .large])
     }
 
@@ -4454,6 +4457,11 @@ struct FisheyeGraphView: View {
         let badgeSize: CGFloat = compact ? 42 : 52
 
         Button {
+            if behavior == .detailedList {
+                collapseOverflow()
+                portraitOverflowSheetSide = PortraitRailSideChoice(side: side)
+                return
+            }
             djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.78)) {
                 if behavior == .radialFan {
                     if expandedOverflowSide != side || overflowStage == 0 {
@@ -4494,11 +4502,18 @@ struct FisheyeGraphView: View {
                     Text(!isExpanded ? "more" : (remaining > 0 ? "expand" : "close"))
                         .font(.system(size: compact ? 8.5 : 10, weight: .medium))
                         .foregroundStyle(.secondary)
+                } else if behavior == .detailedList {
+                    Text("+\(totalOverflow)")
+                        .font(compact ? .system(size: 11, weight: .bold) : .caption.bold())
+                        .foregroundStyle(.primary)
+                    Text("list")
+                        .font(.system(size: compact ? 8.5 : 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(isExpanded ? "Close" : "+\(totalOverflow)")
                         .font(compact ? .system(size: 11, weight: .bold) : .caption.bold())
                         .foregroundStyle(.primary)
-                    Text(isExpanded ? (side == 0 ? "list" : "list") : "more")
+                    Text(isExpanded ? "list" : "more")
                         .font(.system(size: compact ? 8.5 : 10, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
