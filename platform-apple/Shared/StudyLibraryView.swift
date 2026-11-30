@@ -1,5 +1,37 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import DaiJishowMorph
+
+// MARK: - Cross-Platform Text Export Document (for iOS/iPadOS .fileExporter)
+
+struct DJTextExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.tabSeparatedText, .commaSeparatedText, .plainText] }
+
+    var text: String
+
+    init(text: String = "") {
+        self.text = text
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        if let data = configuration.file.regularFileContents,
+           let str = String(data: data, encoding: .utf8) {
+            self.text = str
+        } else {
+            self.text = ""
+        }
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}
+
+struct DJExportRequest {
+    let document: DJTextExportDocument
+    let contentType: UTType
+    let filename: String
+}
 
 // MARK: - Reusable Bookmark + Deck Assignment Control
 
@@ -111,7 +143,7 @@ struct BookmarkDeckControl: View {
                 .frame(width: compact ? 22 : 26, height: controlHeight)
                 .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .djBorderlessMenu()
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Choose which study decks contain this item")
@@ -146,6 +178,8 @@ struct StudyLibraryView: View {
     @State private var renamingDeckId: UUID? = nil
     @State private var renameDeckDraft: String = ""
     @State private var exportNotice: String? = nil
+    @State private var pendingExport: DJExportRequest? = nil
+    @State private var isExportPresented: Bool = false
 
     private var selectedDeck: StudyDeck? {
         if let sid = studyStore.selectedDeckId,
@@ -170,23 +204,51 @@ struct StudyLibraryView: View {
     var body: some View {
         GeometryReader { geo in
             let isNarrow = geo.size.width < 880
+            let isPhone = geo.size.width < 600
+            let useCompactRows = geo.size.width < 1020
             Group {
                 if isNarrow {
-                    VStack(spacing: 14) {
+                    VStack(spacing: isPhone ? 10 : 14) {
                         decksSidebar
-                            .frame(maxHeight: 220)
-                        deckContentPane
+                            .frame(maxHeight: isPhone ? 190 : 220)
+                        deckContentPane(compactRows: useCompactRows)
                     }
                 } else {
                     HStack(alignment: .top, spacing: 18) {
                         decksSidebar
                             .frame(width: 270)
-                        deckContentPane
+                        deckContentPane(compactRows: useCompactRows)
                     }
                 }
             }
-            .padding(22)
+            .padding(isPhone ? 12 : 22)
         }
+        #if !os(macOS)
+        .fileExporter(
+            isPresented: $isExportPresented,
+            document: pendingExport?.document ?? DJTextExportDocument(),
+            contentType: pendingExport?.contentType ?? .tabSeparatedText,
+            defaultFilename: pendingExport?.filename ?? "Dai-Jishow-Export"
+        ) { result in
+            if case .success = result {
+                flashNotice("Saved export file")
+            }
+            pendingExport = nil
+        }
+        #endif
+    }
+
+    private func triggerExport(content: String, suggestedName: String, format: AnkiExportFormat) {
+        #if os(macOS)
+        studyStore.saveExportFile(content: content, suggestedName: suggestedName, format: format)
+        #else
+        pendingExport = DJExportRequest(
+            document: DJTextExportDocument(text: content),
+            contentType: format == .csv ? .commaSeparatedText : .tabSeparatedText,
+            filename: "\(suggestedName).\(format.fileExtension)"
+        )
+        isExportPresented = true
+        #endif
     }
 
     // MARK: - Decks List Sidebar
@@ -257,17 +319,26 @@ struct StudyLibraryView: View {
                         }
                         Button("Save All Decks as Flashcard .tsv…") {
                             let tsv = studyStore.exportAllSavedText(format: .ankiTSV)
-                            studyStore.saveExportFile(content: tsv, suggestedName: "Dai-Jishow-All-Decks", format: .ankiTSV)
+                            triggerExport(content: tsv, suggestedName: "Dai-Jishow-All-Decks", format: .ankiTSV)
                         }
                         Button("Save All Decks as CSV…") {
                             let csv = studyStore.exportAllSavedText(format: .csv)
-                            studyStore.saveExportFile(content: csv, suggestedName: "Dai-Jishow-All-Decks", format: .csv)
+                            triggerExport(content: csv, suggestedName: "Dai-Jishow-All-Decks", format: .csv)
                         }
+                        #if !os(macOS)
+                        Divider()
+                        ShareLink(
+                            item: studyStore.exportAllSavedText(format: .ankiTSV),
+                            preview: SharePreview("Dai-Jishow-All-Decks.tsv", icon: Image(systemName: "doc.plaintext"))
+                        ) {
+                            Label("Share All as Text…", systemImage: "square.and.arrow.up")
+                        }
+                        #endif
                     } label: {
                         Label("Export All", systemImage: "square.and.arrow.up")
                             .font(.caption.weight(.semibold))
                     }
-                    .menuStyle(.borderlessButton)
+                    .djBorderlessMenu()
                     .disabled(studyStore.totalSavedCount == 0)
                 }
             }
@@ -295,7 +366,7 @@ struct StudyLibraryView: View {
                     renamingDeckId = nil
                 }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.mini)
+                .controlSize(.small)
             } else {
                 Text(deck.name)
                     .font(.subheadline.weight(isSelected ? .bold : .medium))
@@ -347,7 +418,7 @@ struct StudyLibraryView: View {
 
     // MARK: - Active Deck Contents
 
-    private var deckContentPane: some View {
+    private func deckContentPane(compactRows: Bool) -> some View {
         GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
                 if let deck = selectedDeck {
@@ -355,7 +426,7 @@ struct StudyLibraryView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 8) {
                                 Text(deck.name)
-                                    .font(.title2.weight(.bold))
+                                    .font(compactRows ? .title3.weight(.bold) : .title2.weight(.bold))
                                 if !deck.isDefault {
                                     Button {
                                         renameDeckDraft = deck.name
@@ -398,7 +469,7 @@ struct StudyLibraryView: View {
 
                             Button {
                                 let tsv = studyStore.exportDeckText(deckId: deck.id, format: .ankiTSV)
-                                studyStore.saveExportFile(
+                                triggerExport(
                                     content: tsv,
                                     suggestedName: deck.name.replacingOccurrences(of: " ", with: "-"),
                                     format: .ankiTSV
@@ -419,7 +490,7 @@ struct StudyLibraryView: View {
 
                             Button {
                                 let csv = studyStore.exportDeckText(deckId: deck.id, format: .csv)
-                                studyStore.saveExportFile(
+                                triggerExport(
                                     content: csv,
                                     suggestedName: deck.name.replacingOccurrences(of: " ", with: "-"),
                                     format: .csv
@@ -427,15 +498,25 @@ struct StudyLibraryView: View {
                             } label: {
                                 Label("Save CSV File…", systemImage: "doc.badge.arrow.up")
                             }
+
+                            #if !os(macOS)
+                            Divider()
+                            ShareLink(
+                                item: studyStore.exportDeckText(deckId: deck.id, format: .ankiTSV),
+                                preview: SharePreview("\(deck.name).tsv", icon: Image(systemName: "doc.plaintext"))
+                            ) {
+                                Label("Share Flashcard Text…", systemImage: "square.and.arrow.up")
+                            }
+                            #endif
                         } label: {
-                            Label("Export Deck", systemImage: "square.and.arrow.up")
+                            Label(compactRows ? "Export" : "Export Deck", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, compactRows ? 12 : 14)
                                 .padding(.vertical, 8)
                                 .background(Capsule().fill(Color.accentColor))
                                 .foregroundStyle(.white)
                         }
-                        .menuStyle(.borderlessButton)
+                        .djBorderlessMenu()
                         .disabled(deck.items.isEmpty)
                     }
 
@@ -465,7 +546,7 @@ struct StudyLibraryView: View {
                                 .foregroundStyle(.secondary)
                             Text(deck.items.isEmpty ? "This deck is empty" : "No saved items match “\(itemFilterText)”")
                                 .font(.headline)
-                            Text("Star any word or kanji (⌘B) to save it here for recall practice and flashcard deck export.")
+                            Text("Star any word or kanji to save it here for recall practice and flashcard deck export.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -477,122 +558,232 @@ struct StudyLibraryView: View {
                         ScrollView {
                             LazyVStack(spacing: 8) {
                                 ForEach(filteredItems) { item in
-                                    savedItemRow(item, inDeck: deck)
+                                    savedItemRow(item, inDeck: deck, compact: compactRows)
                                 }
                             }
                         }
                     }
                 }
             }
-            .padding(18)
+            .padding(compactRows ? 14 : 18)
         }
     }
 
-    private func savedItemRow(_ item: StudySavedItem, inDeck deck: StudyDeck) -> some View {
-        HStack(spacing: 12) {
-            Text(item.kind == .word ? "WORD" : "KANJI")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(item.kind == .word ? Color.accentColor : Color.orange)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill((item.kind == .word ? Color.accentColor : Color.orange).opacity(0.16)))
+    private func savedItemRow(_ item: StudySavedItem, inDeck deck: StudyDeck, compact: Bool) -> some View {
+        let speakSource = item.kind == .word
+            ? (item.reading.isEmpty ? item.headword : item.reading)
+            : (item.reading.split(separator: ",").first.map(String.init) ?? item.headword)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(item.headword)
-                        .font(.title3.weight(.bold))
-                    if engine.recallMode != .hideKana && !item.reading.isEmpty {
-                        Text(item.reading)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    if !item.formattedPitch.isEmpty, engine.recallMode != .hideKana {
-                        Text(item.formattedPitch)
-                            .font(.caption2.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.primary.opacity(0.08)))
-                    }
-                    if !item.metadata.isEmpty {
-                        Text(item.metadata)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+        return Group {
+            if compact {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(item.kind == .word ? "WORD" : "KANJI")
+                            .font(.caption2.weight(.bold))
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(item.kind == .word ? Color.accentColor : Color.orange)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill((item.kind == .word ? Color.accentColor : Color.orange).opacity(0.16)))
+
+                        Text(item.headword)
+                            .font(.title3.weight(.bold))
+                        if engine.recallMode != .hideKana && !item.reading.isEmpty {
+                            Text(item.reading)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                    }
+
+                    if engine.recallMode != .hideGloss && !item.gloss.isEmpty {
+                        Text(item.gloss)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+
+                    HStack(spacing: 8) {
+                        SpeakerButton(text: speakSource, variant: .compact, extraHelp: "Hear pronunciation in Japanese")
+
+                        Button {
+                            let tsv = studyStore.exportSingleItemText(item, format: .ankiTSV)
+                            engine.copyText(tsv)
+                            flashNotice("Copied flashcard for \(item.headword)")
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Copy flashcard for \(item.headword)")
+
+                        if item.kind == .kanji {
+                            Button {
+                                engine.openFisheye(codepoint: item.targetId)
+                            } label: {
+                                Image(systemName: "scope")
+                                    .font(.caption.weight(.semibold))
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Color.primary.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                            .djAccessibleControl(label: "Open \(item.headword) in Kanji Fisheye")
+                        }
+
+                        Spacer()
+
+                        Button {
+                            studyStore.removeItem(id: item.id, fromDeck: deck.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red.opacity(0.85))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Color.red.opacity(0.10)))
+                        }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Remove \(item.headword) from \(deck.name)")
+
+                        Button {
+                            if item.kind == .word {
+                                engine.openWordEntry(entryId: item.targetId)
+                            } else {
+                                engine.openKanjiDetail(codepoint: item.targetId)
+                            }
+                        } label: {
+                            Label("Open", systemImage: "arrow.up.forward.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.20)))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize(horizontal: true, vertical: false)
                     }
                 }
-                if engine.recallMode != .hideGloss && !item.gloss.isEmpty {
-                    Text(item.gloss)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+            } else {
+                HStack(spacing: 12) {
+                    Text(item.kind == .word ? "WORD" : "KANJI")
+                        .font(.caption2.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(item.kind == .word ? Color.accentColor : Color.orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill((item.kind == .word ? Color.accentColor : Color.orange).opacity(0.16)))
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text(item.headword)
+                                .font(.title3.weight(.bold))
+                                .lineLimit(1)
+                            if engine.recallMode != .hideKana && !item.reading.isEmpty {
+                                Text(item.reading)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.accentColor)
+                                    .lineLimit(1)
+                            }
+                            if !item.formattedPitch.isEmpty, engine.recallMode != .hideKana {
+                                Text(item.formattedPitch)
+                                    .font(.caption2.monospacedDigit().weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            }
+                            if !item.metadata.isEmpty {
+                                Text(item.metadata)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        if engine.recallMode != .hideGloss && !item.gloss.isEmpty {
+                            Text(item.gloss)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: 10) {
+                        SpeakerButton(text: speakSource, variant: .compact, extraHelp: "Hear pronunciation in Japanese")
+
+                        Button {
+                            let tsv = studyStore.exportSingleItemText(item, format: .ankiTSV)
+                            engine.copyText(tsv)
+                            flashNotice("Copied flashcard for \(item.headword)")
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Copy single-line Flashcard TSV row (Anki-compatible)")
+                        .djAccessibleControl(label: "Copy flashcard for \(item.headword)")
+
+                        Button {
+                            if item.kind == .word {
+                                engine.openWordEntry(entryId: item.targetId)
+                            } else {
+                                engine.openKanjiDetail(codepoint: item.targetId)
+                            }
+                        } label: {
+                            Label("Open", systemImage: "arrow.up.forward.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.20)))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .djAccessibleControl(label: "Open \(item.headword)")
+
+                        if item.kind == .kanji {
+                            Button {
+                                engine.openFisheye(codepoint: item.targetId)
+                            } label: {
+                                Image(systemName: "scope")
+                                    .font(.caption.weight(.semibold))
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Color.primary.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open in Kanji Fisheye")
+                            .djAccessibleControl(label: "Open \(item.headword) in Kanji Fisheye")
+                        }
+
+                        Button {
+                            studyStore.removeItem(id: item.id, fromDeck: deck.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red.opacity(0.85))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Color.red.opacity(0.10)))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Remove from \(deck.name)")
+                        .djAccessibleControl(label: "Remove \(item.headword) from \(deck.name)")
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
                 }
             }
-
-            Spacer()
-
-            let speakSource = item.kind == .word
-                ? (item.reading.isEmpty ? item.headword : item.reading)
-                : (item.reading.split(separator: ",").first.map(String.init) ?? item.headword)
-            SpeakerButton(text: speakSource, variant: .compact, extraHelp: "Hear pronunciation in Japanese")
-
-            Button {
-                let tsv = studyStore.exportSingleItemText(item, format: .ankiTSV)
-                engine.copyText(tsv)
-                flashNotice("Copied flashcard for \(item.headword)")
-            } label: {
-                Image(systemName: "doc.on.doc")
-                    .font(.caption.weight(.semibold))
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color.primary.opacity(0.08)))
-            }
-            .buttonStyle(.plain)
-            .help("Copy single-line Flashcard TSV row (Anki-compatible)")
-            .djAccessibleControl(label: "Copy flashcard for \(item.headword)")
-
-            Button {
-                if item.kind == .word {
-                    engine.openWordEntry(entryId: item.targetId)
-                } else {
-                    engine.openKanjiDetail(codepoint: item.targetId)
-                }
-            } label: {
-                Label("Open", systemImage: "arrow.up.forward.circle.fill")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.20)))
-                    .foregroundStyle(Color.accentColor)
-            }
-            .buttonStyle(.plain)
-            .djAccessibleControl(label: "Open \(item.headword)")
-
-            if item.kind == .kanji {
-                Button {
-                    engine.openFisheye(codepoint: item.targetId)
-                } label: {
-                    Image(systemName: "scope")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
-                }
-                .buttonStyle(.plain)
-                .help("Open in Kanji Fisheye")
-                .djAccessibleControl(label: "Open \(item.headword) in Kanji Fisheye")
-            }
-
-            Button {
-                studyStore.removeItem(id: item.id, fromDeck: deck.id)
-            } label: {
-                Image(systemName: "trash")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.red.opacity(0.85))
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color.red.opacity(0.10)))
-            }
-            .buttonStyle(.plain)
-            .help("Remove from \(deck.name)")
-            .djAccessibleControl(label: "Remove \(item.headword) from \(deck.name)")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

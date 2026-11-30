@@ -46,7 +46,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "T30000010000000000000001"
             BuildableName = "DaiJishowWatch.app"
-            BlueprintName = "Dai-Jishow-Watch"
             ReferencedContainer = "container:DaiJishow.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -63,7 +62,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "T30000010000000000000001"
             BuildableName = "DaiJishowWatch.app"
-            BlueprintName = "Dai-Jishow-Watch"
             ReferencedContainer = "container:DaiJishow.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

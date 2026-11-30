@@ -53,8 +53,9 @@
 		B20000010000000000000005 = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E; };
 		B20000010000000000000006 = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0; };
 		B20000010000000000000007 = {isa = PBXBuildFile; fileRef = F10000020000000000000001; };
-		B20000010000000000000008 = {isa = PBXBuildFile; fileRef = F10000020000000000000002; };
-		B20000010000000000000009 = {isa = PBXBuildFile; fileRef = F10000020000000000000003; };
+		B20000010000000000000017 = {isa = PBXBuildFile; fileRef = 6EE65AF19BB3DE4A1BA00D6C; };
+		B20000010000000000000018 = {isa = PBXBuildFile; fileRef = 1E8A649EB363EC93E968087A; };
+		B20000010000000000000019 = {isa = PBXBuildFile; fileRef = 4417DC4C4E626E697EE832E1; };
 		B20000010000000000000010 = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B; };
 		B20000010000000000000011 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011; };
 		B20000010000000000000012 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012; };
@@ -192,19 +193,17 @@
 		B4C8D9E0F1A2B3C4D5E6F701 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = Sources/DaiJishowMorph/StudyStore.swift; sourceTree = SOURCE_ROOT; };
 		DC79B455413A497D3127400F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdaptiveControls.swift; path = "platform-apple/Shared/AdaptiveControls.swift"; sourceTree = SOURCE_ROOT; };
 		F10000010000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowCredits.swift; path = "platform-apple/Shared/DaiJishowCredits.swift"; sourceTree = SOURCE_ROOT; };
-		6EE65AF19BB3DE4A1BA00D6C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppChrome.swift; path = "platform-apple/macOS/AppChrome.swift"; sourceTree = SOURCE_ROOT; };
+		6EE65AF19BB3DE4A1BA00D6C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppChrome.swift; path = "platform-apple/Shared/AppChrome.swift"; sourceTree = SOURCE_ROOT; };
 		8E74BD4D653982F2797E84B2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowMacApp.swift; path = "platform-apple/macOS/DaiJishowMacApp.swift"; sourceTree = SOURCE_ROOT; };
 		83CE9DF8AED7A79492861840 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EngineBridge.swift; path = "platform-apple/Shared/EngineBridge.swift"; sourceTree = SOURCE_ROOT; };
-		1E8A649EB363EC93E968087A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassViews.swift; path = "platform-apple/macOS/GlassViews.swift"; sourceTree = SOURCE_ROOT; };
+		1E8A649EB363EC93E968087A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassViews.swift; path = "platform-apple/Shared/GlassViews.swift"; sourceTree = SOURCE_ROOT; };
 		C23BEF6A2CEC67B57AE9A8B3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadicalCatalog.swift; path = "platform-apple/Shared/RadicalCatalog.swift"; sourceTree = SOURCE_ROOT; };
 		A6D630FB42412B7437B3DE8E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechEngine.swift; path = "platform-apple/Shared/SpeechEngine.swift"; sourceTree = SOURCE_ROOT; };
-		4417DC4C4E626E697EE832E1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyLibraryView.swift; path = "platform-apple/macOS/StudyLibraryView.swift"; sourceTree = SOURCE_ROOT; };
+		4417DC4C4E626E697EE832E1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyLibraryView.swift; path = "platform-apple/Shared/StudyLibraryView.swift"; sourceTree = SOURCE_ROOT; };
 		F3ADFA7DA56D6D9CBC098C1E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = "platform-apple/macOS/StudyStore.swift"; sourceTree = SOURCE_ROOT; };
 		925163EDC594D42264C532A0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThemeTokens.swift; path = "platform-apple/Shared/ThemeTokens.swift"; sourceTree = SOURCE_ROOT; };
 		7B736531F239BEE3EFA1E819 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowChrome.swift; path = "platform-apple/macOS/WindowChrome.swift"; sourceTree = SOURCE_ROOT; };
 		F10000020000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowIOSApp.swift; path = "platform-apple/iOS/DaiJishowIOSApp.swift"; sourceTree = SOURCE_ROOT; };
-		F10000020000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IOSDetailViews.swift; path = "platform-apple/iOS/IOSDetailViews.swift"; sourceTree = SOURCE_ROOT; };
-		F10000020000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IOSExploreViews.swift; path = "platform-apple/iOS/IOSExploreViews.swift"; sourceTree = SOURCE_ROOT; };
 		F10000020000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowIOS.entitlements; path = "platform-apple/iOS/DaiJishowIOS.entitlements"; sourceTree = SOURCE_ROOT; };
 		F10000030000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowWatchApp.swift; path = "platform-apple/watchOS/DaiJishowWatchApp.swift"; sourceTree = SOURCE_ROOT; };
 		F10000030000000000000002 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowWatch.entitlements; path = "platform-apple/watchOS/DaiJishowWatch.entitlements"; sourceTree = SOURCE_ROOT; };
@@ -300,10 +299,13 @@
 			isa = PBXGroup;
 			children = (
 				DC79B455413A497D3127400F,
+				6EE65AF19BB3DE4A1BA00D6C,
 				F10000010000000000000001,
 				83CE9DF8AED7A79492861840,
+				1E8A649EB363EC93E968087A,
 				C23BEF6A2CEC67B57AE9A8B3,
 				A6D630FB42412B7437B3DE8E,
+				4417DC4C4E626E697EE832E1,
 				925163EDC594D42264C532A0,
 			);
 			name = "Shared Apple";
@@ -312,10 +314,7 @@
 		2CDDF7164627DA0AC1691680 = {
 			isa = PBXGroup;
 			children = (
-				6EE65AF19BB3DE4A1BA00D6C,
 				8E74BD4D653982F2797E84B2,
-				1E8A649EB363EC93E968087A,
-				4417DC4C4E626E697EE832E1,
 				F3ADFA7DA56D6D9CBC098C1E,
 				7B736531F239BEE3EFA1E819,
 				C4D8E9F01A2B3C4D5E6F7010,
@@ -328,8 +327,6 @@
 			isa = PBXGroup;
 			children = (
 				F10000020000000000000001,
-				F10000020000000000000002,
-				F10000020000000000000003,
 				F10000020000000000000004,
 			);
 			name = "iOS App";
@@ -690,8 +687,9 @@
 				B20000010000000000000005,
 				B20000010000000000000006,
 				B20000010000000000000007,
-				B20000010000000000000008,
-				B20000010000000000000009,
+				B20000010000000000000017,
+				B20000010000000000000018,
+				B20000010000000000000019,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

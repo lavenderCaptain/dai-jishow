@@ -2,6 +2,10 @@ import SwiftUI
 import DaiJishowCore
 import DaiJishowMorph
 
+extension Notification.Name {
+    static let daiJishowOpenSettings = Notification.Name("DaiJishowOpenSettings")
+}
+
 @main
 struct DaiJishowIOSApp: App {
     @StateObject private var engine: DaiJishowEngine
@@ -13,456 +17,1224 @@ struct DaiJishowIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            IOSRootView(engine: engine)
+            IOSWorkspaceView(engine: engine)
                 .preferredColorScheme(engine.appearanceMode.colorScheme)
         }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("About Dai-Jishow") {
+                    engine.showAbout = true
+                }
+                Button("Settings…") {
+                    NotificationCenter.default.post(name: .daiJishowOpenSettings, object: nil)
+                }
+                .keyboardShortcut(",", modifiers: [.command])
+            }
+
+            CommandGroup(after: .pasteboard) {
+                Button("Copy Entry") {
+                    engine.copyActiveEntry()
+                }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(engine.activeEntry == nil && engine.activeKanji == nil)
+            }
+
+            CommandGroup(after: .textEditing) {
+                Divider()
+                Button("Focus Search") {
+                    NotificationCenter.default.post(name: .daiJishowFocusSearch, object: nil)
+                }
+                .keyboardShortcut("f", modifiers: [.command])
+            }
+
+            CommandGroup(after: .toolbar) {
+                Button("Toggle Detailed / Reader Mode") {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        engine.isWordCockpitExpanded.toggle()
+                    }
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(engine.activeScreen != .wordEntry)
+
+                Button("Toggle Bookmark") {
+                    engine.toggleSaveCurrentScreen()
+                }
+                .keyboardShortcut("b", modifiers: [.command])
+                .disabled(engine.activeScreen != .wordEntry && engine.activeScreen != .kanjiDetail && engine.activeScreen != .fisheye)
+
+                Divider()
+
+                Button("Recall Mode: Full") {
+                    engine.recallMode = .full
+                }
+                .keyboardShortcut("1", modifiers: [.command])
+
+                Button("Recall Mode: Hide Kana") {
+                    engine.recallMode = .hideKana
+                }
+                .keyboardShortcut("2", modifiers: [.command])
+
+                Button("Recall Mode: Hide Defn.") {
+                    engine.recallMode = .hideGloss
+                }
+                .keyboardShortcut("3", modifiers: [.command])
+            }
+
+            CommandMenu("Navigate") {
+                Button("Navigate Back") {
+                    engine.goBack()
+                }
+                .keyboardShortcut("[", modifiers: [.command])
+                .disabled(!engine.canGoBack)
+
+                Button("Navigate Forward") {
+                    engine.goForward()
+                }
+                .keyboardShortcut("]", modifiers: [.command])
+                .disabled(!engine.canGoForward)
+
+                Button("Open Navigation Deck (Z-Stack)") {
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+                        if engine.isZStackOpen {
+                            engine.isZStackOpen = false
+                        } else {
+                            engine.openHistoryStack()
+                        }
+                    }
+                }
+                .keyboardShortcut("\\", modifiers: [.command])
+
+                Divider()
+
+                Button("Kanji Fisheye") {
+                    let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                    engine.openFisheye(codepoint: cp)
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+
+                Button("Kanji Index") {
+                    engine.openKanjiLookup()
+                }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+
+                Button("7-Slot Radical Builder") {
+                    engine.openRadicalBuilder()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+
+                Button("Word Cloud") {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                        engine.openWordCosmos()
+                    }
+                }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+
+                Button("Compounds") {
+                    engine.openCompoundKanji()
+                }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+
+                Button("Saved Decks") {
+                    engine.openStudyLibrary()
+                }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+            }
+
+            CommandGroup(replacing: .help) {
+                Button("Dai-Jishow Help & Shortcuts") {
+                    engine.showHelp = true
+                }
+                .keyboardShortcut("/", modifiers: [.command])
+            }
+        }
     }
 }
 
-private enum IOSTab: Hashable {
-    case search
-    case explore
-    case decks
-    case settings
-}
+// MARK: - Unified iPhone & iPad Workspace
 
-struct IOSRootView: View {
+struct IOSWorkspaceView: View {
     @ObservedObject var engine: DaiJishowEngine
-    @State private var selectedTab: IOSTab = .search
-    @State private var searchPath: [IOSDetailDestination] = []
+    @FocusState private var isRegularSearchFocused: Bool
+    @FocusState private var isCompactSearchFieldFocused: Bool
 
+    @State private var workspaceWidth: CGFloat = 0
+    @State private var workspaceHeight: CGFloat = 0
+    @State private var showSettings = false
+    @State private var isCompactSearchPresented = false
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
-    var body: some View {
-        ZStack {
-            DJTheme.workspaceBackground(
-                for: colorScheme,
-                reduceTransparency: reduceTransparency,
-                highContrast: contrast == .increased
-            )
-            .ignoresSafeArea()
-
-            if !engine.isReady {
-                missingDatabaseBanner
-            } else {
-                TabView(selection: $selectedTab) {
-                    IOSSearchTab(engine: engine, path: $searchPath)
-                        .tabItem {
-                            Label("Dictionary", systemImage: "magnifyingglass")
-                        }
-                        .tag(IOSTab.search)
-
-                    IOSExploreHubView(
-                        engine: engine,
-                        onOpenWord: { entryId in
-                            engine.openWordEntry(entryId: entryId)
-                            searchPath.append(.word(entryId))
-                            selectedTab = .search
-                        },
-                        onOpenKanji: { codepoint in
-                            engine.openKanjiDetail(codepoint: codepoint)
-                            searchPath.append(.kanji(codepoint))
-                            selectedTab = .search
-                        }
-                    )
-                    .tabItem {
-                        Label("Explore", systemImage: "circle.hexagongrid")
-                    }
-                    .tag(IOSTab.explore)
-
-                    IOSStudyDecksTab(
-                        engine: engine,
-                        onOpenItem: { item in
-                            switch item.kind {
-                            case .word:
-                                engine.openWordEntry(entryId: item.targetId)
-                                searchPath.append(.word(item.targetId))
-                            case .kanji:
-                                engine.openKanjiDetail(codepoint: item.targetId)
-                                searchPath.append(.kanji(item.targetId))
-                            }
-                            selectedTab = .search
-                        }
-                    )
-                    .tabItem {
-                        Label("Decks", systemImage: "books.vertical")
-                    }
-                    .tag(IOSTab.decks)
-
-                    IOSSettingsTab(engine: engine)
-                        .tabItem {
-                            Label("Settings", systemImage: "gearshape")
-                        }
-                        .tag(IOSTab.settings)
-                }
-            }
-        }
+    private var isShortLandscape: Bool {
+        workspaceWidth > workspaceHeight && (verticalSizeClass == .compact || (workspaceHeight > 0 && workspaceHeight < 560))
     }
 
-    private var missingDatabaseBanner: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "externaldrive.badge.exclamationmark")
-                .font(.system(size: 42))
-                .foregroundStyle(.orange)
-            Text("Offline Corpus Not Found")
-                .font(.title3.bold())
-            Text("Build daijishow.db with tools/corpus-builder/build_corpus.py and bundle it with the app target.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-        }
-        .padding(28)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
-        )
-        .padding()
+    private var isCompactWorkspace: Bool {
+        horizontalSizeClass == .compact || isShortLandscape || (workspaceWidth > 0 && workspaceWidth < 680)
     }
-}
 
-enum IOSDetailDestination: Hashable {
-    case word(UInt32)
-    case kanji(UInt32)
-}
+    private var isPortraitWorkspace: Bool {
+        workspaceHeight > workspaceWidth
+    }
 
-// MARK: - Search Tab
-
-private struct IOSSearchTab: View {
-    @ObservedObject var engine: DaiJishowEngine
-    @Binding var path: [IOSDetailDestination]
-
-    private var hasQuery: Bool {
-        !engine.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var isRegularSearchDropdownOpen: Bool {
+        !isCompactWorkspace
+            && (!engine.searchResults.isEmpty || !engine.englishMatches.isEmpty || engine.nameNudge != nil)
+            && !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if !engine.recentKanji.isEmpty {
-                    Section("Recent Kanji") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(engine.recentKanji, id: \.self) { cp in
-                                    if let scalar = UnicodeScalar(cp) {
-                                        Button {
-                                            engine.openKanjiDetail(codepoint: cp)
-                                            path.append(.kanji(cp))
-                                        } label: {
-                                            Text(String(Character(scalar)))
-                                                .font(.title2.weight(.medium))
-                                                .frame(width: 44, height: 44)
-                                                .background(Circle().fill(Color.accentColor.opacity(0.14)))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
+        let highContrast = (contrast == .increased)
+
+        GeometryReader { rootGeo in
+            let currentWidth = rootGeo.size.width
+
+            ZStack {
+                DJTheme.workspaceBackground(
+                    for: colorScheme,
+                    reduceTransparency: reduceTransparency,
+                    highContrast: highContrast
+                )
+                .ignoresSafeArea()
+
+                ZStack {
+                    if !engine.isReady {
+                        databaseMissingBanner
+                    } else {
+                        switch engine.activeScreen {
+                        case .fisheye:
+                            FisheyeGraphView(engine: engine)
+                        case .wordEntry:
+                            if let entry = engine.activeEntry {
+                                WordEntryView(engine: engine, entry: entry)
                             }
-                            .padding(.vertical, 4)
+                        case .kanjiDetail:
+                            if let kanji = engine.activeKanji {
+                                KanjiDetailView(engine: engine, kanji: kanji)
+                            }
+                        case .radicalBuilder:
+                            RadicalBuilderView(engine: engine)
+                        case .kanjiLookup:
+                            KanjiLookupView(engine: engine)
+                        case .wordCosmos:
+                            WordCosmosView(engine: engine)
+                        case .compoundKanji:
+                            CompoundKanjiView(engine: engine)
+                        case .studyLibrary:
+                            StudyLibraryView(engine: engine, studyStore: engine.studyStore)
                         }
+                    }
+
+                    if isRegularSearchDropdownOpen {
+                        Color.black.opacity(colorScheme == .dark ? 0.24 : 0.10)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                dismissRegularSearchDropdown()
+                            }
+
+                        regularSearchDropdown(availableWidth: currentWidth)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if isCompactWorkspace {
+                        compactTopBar(highContrast: highContrast)
+                    } else {
+                        regularTopBar(availableWidth: currentWidth, highContrast: highContrast)
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if isCompactWorkspace {
+                        compactBottomArea(highContrast: highContrast)
+                    } else if !engine.history.isEmpty {
+                        regularBreadcrumbViewer
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .padding(.bottom, 10)
                     }
                 }
 
-                Section {
-                    Toggle("Include Proper Names (人名)", isOn: Binding(
-                        get: { engine.includeNames },
-                        set: { engine.setNamesIncluded($0, userInitiated: true) }
-                    ))
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(SearchFilter.allCases) { filter in
-                                let active = engine.searchFilters.contains(filter)
-                                Button {
-                                    if active {
-                                        engine.searchFilters.remove(filter)
-                                    } else {
-                                        engine.searchFilters.insert(filter)
-                                    }
-                                } label: {
-                                    Text(filter.rawValue)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            Capsule().fill(active ? Color.accentColor : Color.secondary.opacity(0.16))
-                                        )
-                                        .foregroundStyle(active ? .white : .primary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
+                if isCompactSearchPresented {
+                    compactSearchOverlay(highContrast: highContrast)
+                        .zIndex(40)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 }
 
-                if hasQuery {
-                    let results = engine.filteredSearchResults
-                    Section("Matches (\(results.count))") {
-                        if results.isEmpty {
-                            Text("No Japanese entries matched \"\(engine.searchQuery)\".")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(results) { hit in
-                                Button {
-                                    engine.openWordEntry(entryId: hit.id)
-                                    path.append(.word(hit.id))
-                                } label: {
-                                    IOSWordHitRow(hit: hit, engine: engine)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    if !engine.englishMatches.isEmpty {
-                        Section("Also in English Glosses") {
-                            ForEach(engine.englishMatches) { hit in
-                                Button {
-                                    engine.openWordEntry(entryId: hit.id)
-                                    path.append(.word(hit.id))
-                                } label: {
-                                    IOSWordHitRow(hit: hit, engine: engine)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                } else {
-                    Section("Explore") {
-                        Text("Search by kanji, hiragana, katakana, romaji, or English gloss above.")
-                            .foregroundStyle(.secondary)
-                    }
+                if engine.isZStackOpen {
+                    ZStackHistoryOverlay(engine: engine)
+                        .ignoresSafeArea()
+                        .zIndex(50)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
-            .navigationTitle("Dai-Jishow")
-            .searchable(text: $engine.searchQuery, prompt: "Kanji, kana, romaji, or English")
-            .onChange(of: engine.searchQuery) { _, _ in
+            .onAppear {
+                workspaceWidth = currentWidth
+                workspaceHeight = rootGeo.size.height
+            }
+            .onChange(of: currentWidth) { _, newWidth in
+                workspaceWidth = newWidth
+            }
+            .onChange(of: rootGeo.size.height) { _, newHeight in
+                workspaceHeight = newHeight
+            }
+        }
+        .preferredColorScheme(engine.appearanceMode.colorScheme)
+        .sheet(isPresented: $showSettings) {
+            SettingsView(engine: engine)
+                .preferredColorScheme(engine.appearanceMode.colorScheme)
+        }
+        .sheet(isPresented: $engine.showAbout) {
+            AboutView(engine: engine)
+                .preferredColorScheme(engine.appearanceMode.colorScheme)
+        }
+        .sheet(isPresented: $engine.showHelp) {
+            HelpSheetView()
+                .preferredColorScheme(engine.appearanceMode.colorScheme)
+        }
+        .onChange(of: engine.includeNames) { _, _ in
+            engine.performSearch()
+            engine.invalidateFisheyeSnapshots()
+            if engine.activeScreen == .fisheye, let cp = engine.activeKanji?.codepoint {
+                engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: 1.85)
+            } else if engine.activeScreen == .kanjiDetail {
+                engine.refreshActiveKanjiDetail()
+            } else if engine.activeScreen == .wordCosmos {
+                engine.sampleWordCosmos(includeNames: engine.includeNames)
+            }
+        }
+        .onChange(of: engine.isZStackOpen) { _, isOpen in
+            if isOpen {
+                isRegularSearchFocused = false
+                isCompactSearchFieldFocused = false
+                isCompactSearchPresented = false
+            }
+        }
+        .onChange(of: isRegularSearchFocused) { _, focused in
+            if focused && !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                && engine.searchResults.isEmpty && engine.englishMatches.isEmpty {
                 engine.performSearch()
             }
-            .navigationDestination(for: IOSDetailDestination.self) { dest in
-                switch dest {
-                case .word(let entryId):
-                    IOSWordEntryView(
-                        engine: engine,
-                        entryId: entryId,
-                        onOpenWord: { nextId in
-                            engine.openWordEntry(entryId: nextId)
-                            path.append(.word(nextId))
-                        },
-                        onOpenKanji: { cp in
-                            engine.openKanjiDetail(codepoint: cp)
-                            path.append(.kanji(cp))
-                        }
-                    )
-                case .kanji(let codepoint):
-                    IOSKanjiDetailView(
-                        engine: engine,
-                        codepoint: codepoint,
-                        onOpenWord: { nextId in
-                            engine.openWordEntry(entryId: nextId)
-                            path.append(.word(nextId))
-                        },
-                        onOpenFisheye: { cp in
-                            engine.openFisheye(codepoint: cp)
-                        }
-                    )
-                }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .daiJishowFocusSearch)) { _ in
+            if isCompactWorkspace {
+                openCompactSearch()
+            } else if engine.activeScreen != .compoundKanji {
+                isRegularSearchFocused = true
             }
         }
-    }
-}
-
-struct IOSWordHitRow: View {
-    let hit: WordHit
-    @ObservedObject var engine: DaiJishowEngine
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(hit.displayHeadword)
-                    .font(.headline)
-                if !hit.kanaHead.isEmpty && hit.kanaHead != hit.displayHeadword {
-                    Text(hit.kanaHead)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+        .onReceive(NotificationCenter.default.publisher(for: .daiJishowOpenSettings)) { _ in
+            showSettings = true
+        }
+        .onKeyPress(.escape) {
+            if engine.isZStackOpen {
+                djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.86)) {
+                    engine.isZStackOpen = false
                 }
-                Spacer()
-                if engine.studyStore.isWordSaved(hit.id) {
-                    Image(systemName: "star.fill")
-                        .font(.caption)
-                        .foregroundStyle(.yellow)
-                }
-                if hit.isName {
-                    Text("Name")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.orange.opacity(0.18)))
-                }
+                return .handled
             }
-            Text(hit.primaryGloss)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+            if isCompactSearchPresented {
+                closeCompactSearch()
+                return .handled
+            }
+            if isRegularSearchDropdownOpen {
+                dismissRegularSearchDropdown()
+                return .handled
+            }
+            return .ignored
         }
-        .padding(.vertical, 2)
-    }
-}
-
-// MARK: - Study Decks Tab
-
-private struct IOSStudyDecksTab: View {
-    @ObservedObject var engine: DaiJishowEngine
-    let onOpenItem: (StudySavedItem) -> Void
-
-    @State private var newDeckName = ""
-    @State private var showNewDeckAlert = false
-
-    private var selectedDeck: StudyDeck {
-        if let id = engine.studyStore.selectedDeckId,
-           let deck = engine.studyStore.decks.first(where: { $0.id == id }) {
-            return deck
+        .onKeyPress(.downArrow) {
+            if (isRegularSearchDropdownOpen || isCompactSearchPresented) && !engine.isZStackOpen {
+                engine.moveSearchSelection(by: 1)
+                return .handled
+            }
+            return .ignored
         }
-        return engine.studyStore.defaultDeck
+        .onKeyPress(.upArrow) {
+            if (isRegularSearchDropdownOpen || isCompactSearchPresented) && !engine.isZStackOpen {
+                engine.moveSearchSelection(by: -1)
+                return .handled
+            }
+            return .ignored
+        }
+        .onKeyPress(.leftArrow) {
+            if engine.isZStackOpen {
+                djWithAnimation(reduceMotion, .interactiveSpring(response: 0.26, dampingFraction: 0.82)) {
+                    engine.stepZStack(by: -1)
+                }
+                return .handled
+            }
+            return .ignored
+        }
+        .onKeyPress(.rightArrow) {
+            if engine.isZStackOpen {
+                djWithAnimation(reduceMotion, .interactiveSpring(response: 0.26, dampingFraction: 0.82)) {
+                    engine.stepZStack(by: 1)
+                }
+                return .handled
+            }
+            return .ignored
+        }
+        .onKeyPress(.return) {
+            if engine.isZStackOpen {
+                djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.85)) {
+                    engine.jumpToHistory(index: engine.zStackFocusedIndex)
+                }
+                return .handled
+            }
+            return .ignored
+        }
     }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Decks") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(engine.studyStore.decks) { deck in
-                                let active = deck.id == selectedDeck.id
+    // MARK: - iPad / Regular Workspace Top Bar
+
+    @ViewBuilder
+    private func regularTopBar(availableWidth: CGFloat, highContrast: Bool) -> some View {
+        let navCompact = availableWidth < 1100
+        let showRecallSegmented = availableWidth >= 1420
+        let maxRecentKanji = availableWidth >= 1340 ? 4 : (availableWidth >= 1160 ? 3 : (availableWidth >= 960 ? 2 : 0))
+        let showSearchPrefixBadge = availableWidth >= 980 || !engine.searchQuery.isEmpty
+        let searchPlaceholder = availableWidth >= 1280
+            ? "Search Kanji, Kana, Romaji…"
+            : "Search…"
+        let pillFill = Color.primary.opacity(colorScheme == .dark ? 0.085 : 0.065)
+        let pillBorder = DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.14, highContrast: highContrast)
+
+        VStack(spacing: 0) {
+            DJGlassContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    // Back / Forward / Z-Stack history pill
+                    HStack(spacing: 2) {
+                        Button {
+                            engine.goBack()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.caption.weight(.semibold))
+                                .frame(width: 26, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .disabled(!engine.canGoBack)
+                        .djAccessibleControl(label: "Back", hint: "Go back to the previous lookup")
+
+                        Button {
+                            engine.goForward()
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .frame(width: 26, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .disabled(!engine.canGoForward)
+                        .djAccessibleControl(label: "Forward", hint: "Go forward in your lookup history")
+
+                        Button {
+                            djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.85)) {
+                                if engine.isZStackOpen {
+                                    engine.isZStackOpen = false
+                                } else {
+                                    engine.openHistoryStack()
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "square.stack.3d.down.right")
+                                    .font(.caption.weight(.semibold))
+                                if !engine.history.isEmpty {
+                                    Text("\(engine.history.count)")
+                                        .font(.caption2.monospacedDigit().weight(.bold))
+                                }
+                            }
+                            .padding(.horizontal, 6)
+                            .frame(height: 28)
+                            .contentShape(Rectangle())
+                        }
+                        .djAccessibleControl(
+                            label: "Navigation Deck",
+                            hint: "Open visual history snapshots",
+                            value: engine.history.isEmpty ? "Empty" : "\(engine.history.count) items",
+                            selected: engine.isZStackOpen
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 4)
+                    .frame(height: 32)
+                    .background(Capsule().fill(pillFill))
+                    .overlay(Capsule().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
+                    .fixedSize()
+
+                    // Omni-search (hidden on Compound Kanji, which owns its own search bar)
+                    if engine.activeScreen != .compoundKanji {
+                        HStack(spacing: 5) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+
+                            TextField(searchPlaceholder, text: $engine.searchQuery)
+                                .font(.callout)
+                                .textFieldStyle(.plain)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .focused($isRegularSearchFocused)
+                                .onChange(of: engine.searchQuery) { _, _ in
+                                    engine.performSearch()
+                                }
+                                .onSubmit {
+                                    engine.submitSearchQuery()
+                                    isRegularSearchFocused = false
+                                }
+
+                            if showSearchPrefixBadge {
                                 Button {
-                                    engine.studyStore.selectedDeckId = deck.id
+                                    engine.searchContainsMode.toggle()
                                 } label: {
-                                    Text("\(deck.name) (\(deck.items.count))")
-                                        .font(.subheadline.weight(.medium))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
+                                    Text(engine.searchContainsMode ? "Contains" : "Prefix")
+                                        .font(.caption2.weight(.semibold))
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
                                         .background(
-                                            Capsule().fill(active ? Color.accentColor : Color.secondary.opacity(0.16))
+                                            Capsule().fill(
+                                                engine.searchContainsMode
+                                                    ? Color.accentColor.opacity(0.24)
+                                                    : Color.primary.opacity(0.08)
+                                            )
                                         )
-                                        .foregroundStyle(active ? .white : .primary)
+                                        .foregroundStyle(engine.searchContainsMode ? Color.accentColor : .secondary)
                                 }
                                 .buttonStyle(.plain)
+                                .djAccessibleControl(
+                                    label: "Search match mode",
+                                    hint: "Switch between Prefix and Contains search ranking",
+                                    value: engine.searchContainsMode ? "Contains" : "Prefix",
+                                    selected: engine.searchContainsMode
+                                )
+                            }
+
+                            if !engine.searchQuery.isEmpty {
+                                Button {
+                                    engine.searchQuery = ""
+                                    engine.searchResults = []
+                                    engine.englishMatches = []
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .djAccessibleControl(label: "Clear search")
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 9)
+                        .frame(height: 32)
+                        .frame(minWidth: 112, idealWidth: availableWidth >= 1280 ? 185 : 150, maxWidth: availableWidth >= 1280 ? 220 : 170)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(pillFill)
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(
+                                            DJTheme.hairlineColor(
+                                                for: colorScheme,
+                                                baseOpacity: isRegularSearchFocused ? 0.42 : 0.16,
+                                                highContrast: highContrast
+                                            ),
+                                            lineWidth: isRegularSearchFocused ? 1.25 : 1
+                                        )
+                                )
+                        )
+                        .layoutPriority(0)
                     }
-                }
 
-                Section("Export \(selectedDeck.name)") {
-                    let tsv = engine.studyStore.exportDeckText(deckId: selectedDeck.id, format: .ankiTSV)
-                    let csv = engine.studyStore.exportDeckText(deckId: selectedDeck.id, format: .csv)
+                    // Screen switcher pills (scrolls gracefully under large Dynamic Type so trailing controls never clip)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 3) {
+                            navScreenButton(
+                                title: "Fisheye",
+                                systemImage: "circle.hexagongrid.fill",
+                                isActive: engine.activeScreen == .fisheye,
+                                compact: navCompact,
+                                highContrast: highContrast
+                            ) {
+                                let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                                engine.openFisheye(codepoint: cp)
+                            }
 
-                    ShareLink(
-                        item: tsv,
-                        preview: SharePreview("\(selectedDeck.name).tsv", icon: Image(systemName: "square.and.arrow.up"))
-                    ) {
-                        Label("Share Flashcard TSV (Anki-compatible)", systemImage: "doc.plaintext")
-                    }
-                    .disabled(selectedDeck.items.isEmpty)
+                            navScreenButton(
+                                title: "Kanji Index",
+                                systemImage: "character.book.closed.fill",
+                                isActive: engine.activeScreen == .kanjiLookup,
+                                compact: navCompact,
+                                highContrast: highContrast
+                            ) {
+                                engine.openKanjiLookup()
+                            }
 
-                    ShareLink(
-                        item: csv,
-                        preview: SharePreview("\(selectedDeck.name).csv", icon: Image(systemName: "tablecells"))
-                    ) {
-                        Label("Share CSV (RFC-4180)", systemImage: "tablecells")
-                    }
-                    .disabled(selectedDeck.items.isEmpty)
-                }
+                            navScreenButton(
+                                title: "Radicals",
+                                systemImage: "puzzlepiece.extension.fill",
+                                isActive: engine.activeScreen == .radicalBuilder,
+                                compact: navCompact,
+                                highContrast: highContrast
+                            ) {
+                                engine.openRadicalBuilder()
+                            }
 
-                Section("Saved Items (\(selectedDeck.items.count))") {
-                    if selectedDeck.items.isEmpty {
-                        Text("Tap the star button on any word or kanji to add it to this deck.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(selectedDeck.items) { item in
+                            navScreenButton(
+                                title: "Word Cloud",
+                                systemImage: "sparkles",
+                                isActive: engine.activeScreen == .wordCosmos,
+                                compact: navCompact,
+                                highContrast: highContrast
+                            ) {
+                                engine.openWordCosmos()
+                            }
+
+                            navScreenButton(
+                                title: "Compounds",
+                                systemImage: "square.split.2x2.fill",
+                                isActive: engine.activeScreen == .compoundKanji,
+                                compact: navCompact,
+                                highContrast: highContrast
+                            ) {
+                                engine.openCompoundKanji()
+                            }
+
                             Button {
-                                onOpenItem(item)
+                                engine.openStudyLibrary()
                             } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack {
-                                        Text(item.headword)
-                                            .font(.headline)
-                                        if !item.reading.isEmpty {
-                                            Text(item.reading)
-                                                .font(.subheadline)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Text(item.kind == .word ? "Word" : "Kanji")
-                                            .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(.secondary)
+                                let isActive = engine.activeScreen == .studyLibrary
+                                HStack(spacing: 4) {
+                                    Image(systemName: "star.square.on.square.fill")
+                                    if !navCompact {
+                                        Text("Decks")
                                     }
-                                    Text(item.gloss)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                                    if engine.studyStore.totalSavedCount > 0 {
+                                        Text("\(engine.studyStore.totalSavedCount)")
+                                            .font(.caption2.monospacedDigit().weight(.bold))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(
+                                                Capsule().fill(
+                                                    isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.14)
+                                                )
+                                            )
+                                    }
                                 }
+                                .font(.caption.weight(isActive ? .semibold : .medium))
+                                .lineLimit(1)
+                                .foregroundStyle(isActive ? .white : .primary)
+                                .padding(.horizontal, navCompact ? 8 : 9)
+                                .frame(height: 32)
+                                .background(Capsule().fill(isActive ? Color.accentColor : pillFill))
+                                .overlay(
+                                    Capsule().strokeBorder(
+                                        isActive ? Color.accentColor.opacity(0.45) : pillBorder,
+                                        lineWidth: highContrast ? 1.25 : 1
+                                    )
+                                )
+                                .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
+                            .djAccessibleControl(
+                                label: "Study Decks",
+                                hint: "Open Saved Study Decks & Flashcard Export",
+                                value: "\(engine.studyStore.totalSavedCount) saved",
+                                selected: engine.activeScreen == .studyLibrary
+                            )
                         }
-                        .onDelete { offsets in
-                            for idx in offsets {
-                                let item = selectedDeck.items[idx]
-                                engine.studyStore.removeItem(id: item.id, fromDeck: selectedDeck.id)
+                        .fixedSize()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    // Proper Names toggle pill (compact capsule button rather than oversized iOS switch)
+                    Button {
+                        engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: engine.includeNames ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+                                .font(.caption)
+                            Text("Names")
+                                .font(.caption.weight(.medium))
+                        }
+                        .foregroundStyle(engine.includeNames ? Color.accentColor : .primary)
+                        .padding(.horizontal, 9)
+                        .frame(height: 32)
+                        .background(
+                            Capsule().fill(
+                                engine.namesToggleFlash
+                                    ? Color.accentColor.opacity(0.28)
+                                    : (engine.includeNames ? Color.accentColor.opacity(0.15) : pillFill)
+                            )
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(
+                                engine.includeNames ? Color.accentColor.opacity(0.45) : pillBorder,
+                                lineWidth: highContrast ? 1.25 : 1
+                            )
+                        )
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .djAccessibleControl(
+                        label: "Include Proper Names",
+                        hint: "Include proper names in search and related-word lists",
+                        value: engine.includeNames ? "On" : "Off",
+                        selected: engine.includeNames
+                    )
+
+                    // Recall mode picker
+                    if showRecallSegmented {
+                        Picker("Recall", selection: $engine.recallMode) {
+                            ForEach(RecallMode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .fixedSize()
+                        .djAccessibleControl(label: "Recall Mode", value: engine.recallMode.rawValue)
+                    } else {
+                        Menu {
+                            ForEach(RecallMode.allCases) { mode in
+                                Button {
+                                    engine.recallMode = mode
+                                } label: {
+                                    Label(mode.rawValue, systemImage: engine.recallMode == mode ? "checkmark" : "circle")
+                                }
+                            }
+                        } label: {
+                            Label(engine.recallMode.rawValue, systemImage: "eye")
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 9)
+                                .frame(height: 32)
+                                .background(Capsule().fill(pillFill))
+                                .overlay(Capsule().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
+                        }
+                        .fixedSize()
+                        .djAccessibleControl(label: "Recall Mode", value: engine.recallMode.rawValue)
+                    }
+
+                    // Recent kanji chips
+                    if maxRecentKanji > 0 && !engine.recentKanji.isEmpty {
+                        HStack(spacing: 3) {
+                            ForEach(Array(engine.recentKanji.prefix(maxRecentKanji)), id: \.self) { cp in
+                                if let scalar = UnicodeScalar(cp) {
+                                    let glyph = String(scalar)
+                                    Button {
+                                        engine.openFisheye(codepoint: cp)
+                                    } label: {
+                                        Text(glyph)
+                                            .font(.callout.weight(.bold))
+                                            .frame(width: 30, height: 30)
+                                            .background(Circle().fill(pillFill))
+                                            .overlay(Circle().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
+                                            .contentShape(Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .djAccessibleControl(
+                                        label: "Recent kanji \(glyph)",
+                                        hint: "Open \(glyph) in Kanji Fisheye"
+                                    )
+                                }
+                            }
+                        }
+                        .fixedSize()
+                    }
+
+                    // Settings / Help / About menu — always pinned on the trailing edge
+                    Menu {
+                        if maxRecentKanji == 0 && !engine.recentKanji.isEmpty {
+                            Menu("Recent Kanji") {
+                                ForEach(Array(engine.recentKanji.prefix(8)), id: \.self) { cp in
+                                    if let scalar = UnicodeScalar(cp) {
+                                        let glyph = String(scalar)
+                                        Button("Open \(glyph) in Fisheye") {
+                                            engine.openFisheye(codepoint: cp)
+                                        }
+                                    }
+                                }
+                            }
+                            Divider()
+                        }
+                        Button {
+                            showSettings = true
+                        } label: {
+                            Label("Settings…", systemImage: "gearshape")
+                        }
+                        Button {
+                            engine.showHelp = true
+                        } label: {
+                            Label("Shortcuts & Guide", systemImage: "questionmark.circle")
+                        }
+                        Button {
+                            engine.showAbout = true
+                        } label: {
+                            Label("About Dai-Jishow", systemImage: "info.circle")
+                        }
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.callout.weight(.medium))
+                            .frame(width: 32, height: 32)
+                            .background(Circle().fill(pillFill))
+                            .overlay(Circle().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
+                            .contentShape(Circle())
+                    }
+                    .fixedSize()
+                    .layoutPriority(2)
+                    .djAccessibleControl(label: "Settings and Help")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Rectangle()
+                .fill(DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.18, highContrast: highContrast))
+                .frame(height: 1)
+        }
+        .background {
+            if reduceTransparency {
+                DJTheme.solidGlassFallbackFill(for: colorScheme)
+                    .ignoresSafeArea(edges: .top)
+            } else {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(DJTheme.topBarFrostTint(for: colorScheme))
+                    .ignoresSafeArea(edges: .top)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func navScreenButton(
+        title: String,
+        systemImage: String,
+        isActive: Bool,
+        compact: Bool,
+        highContrast: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        let pillFill = Color.primary.opacity(colorScheme == .dark ? 0.085 : 0.065)
+        let pillBorder = DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.14, highContrast: highContrast)
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: systemImage)
+                if !compact {
+                    Text(title)
+                }
+            }
+            .font(.caption.weight(isActive ? .semibold : .medium))
+            .lineLimit(1)
+            .foregroundStyle(isActive ? .white : .primary)
+            .padding(.horizontal, compact ? 9 : 10)
+            .frame(height: 32)
+            .background(Capsule().fill(isActive ? Color.accentColor : pillFill))
+            .overlay(
+                Capsule().strokeBorder(
+                    isActive ? Color.accentColor.opacity(0.45) : pillBorder,
+                    lineWidth: highContrast ? 1.25 : 1
+                )
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .djAccessibleControl(label: title, selected: isActive)
+    }
+
+    // MARK: - iPhone / Compact Top Bar & Bottom Dock
+
+    @ViewBuilder
+    private func compactTopBar(highContrast: Bool) -> some View {
+        if isShortLandscape {
+            compactLandscapeTopBar(highContrast: highContrast)
+        } else {
+            compactPortraitTopBar(highContrast: highContrast)
+        }
+    }
+
+    private func compactPortraitTopBar(highContrast: Bool) -> some View {
+        DJGlassContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                // History pill: Back / Forward / Z-Stack
+                HStack(spacing: 2) {
+                    Button {
+                        engine.goBack()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 30, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!engine.canGoBack)
+                    .djAccessibleControl(label: "Back")
+
+                    Button {
+                        engine.goForward()
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 30, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!engine.canGoForward)
+                    .djAccessibleControl(label: "Forward")
+
+                    Button {
+                        djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.85)) {
+                            if engine.isZStackOpen {
+                                engine.isZStackOpen = false
+                            } else {
+                                engine.openHistoryStack()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "square.stack.3d.down.right")
+                                .font(.caption.weight(.semibold))
+                            if !engine.history.isEmpty {
+                                Text("\(engine.history.count)")
+                                    .font(.caption2.monospacedDigit().weight(.bold))
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(height: 34)
+                        .contentShape(Rectangle())
+                    }
+                    .djAccessibleControl(
+                        label: "Navigation Deck",
+                        value: engine.history.isEmpty ? "Empty" : "\(engine.history.count) items",
+                        selected: engine.isZStackOpen
+                    )
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 4)
+                .frame(height: 38)
+                .djGlassCapsule(interactive: true)
+
+                // Tappable Omni-Search trigger capsule
+                Button {
+                    openCompactSearch()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                        Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
+                            .font(.subheadline)
+                            .foregroundStyle(hasQuery ? .primary : .secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if !engine.searchQuery.isEmpty {
+                            Button {
+                                engine.searchQuery = ""
+                                engine.searchResults = []
+                                engine.englishMatches = []
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .djAccessibleControl(label: "Clear search")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .djGlassCapsule(interactive: true)
+                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search")
+
+                // Tools / Recall / Names / Recent / Settings Menu
+                let toolsHighlighted = engine.recallMode != .full || engine.includeNames || engine.namesToggleFlash
+                Menu {
+                    Picker("Recall Mode", selection: $engine.recallMode) {
+                        ForEach(RecallMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+
+                    Button {
+                        engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
+                    } label: {
+                        Label(
+                            engine.includeNames ? "Proper Names (人名): On" : "Proper Names (人名): Off",
+                            systemImage: engine.includeNames ? "checkmark.circle.fill" : "person.crop.circle"
+                        )
+                    }
+
+                    if !engine.recentKanji.isEmpty {
+                        Menu("Recent Kanji") {
+                            ForEach(Array(engine.recentKanji.prefix(8)), id: \.self) { cp in
+                                if let scalar = UnicodeScalar(cp) {
+                                    let glyph = String(scalar)
+                                    Button("Open \(glyph) in Fisheye") {
+                                        engine.openFisheye(codepoint: cp)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            }
-            .navigationTitle("Study Decks")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+
+                    Divider()
+
                     Button {
-                        showNewDeckAlert = true
+                        showSettings = true
                     } label: {
-                        Label("New Deck", systemImage: "plus")
+                        Label("Settings…", systemImage: "gearshape")
                     }
+
+                    Button {
+                        engine.showHelp = true
+                    } label: {
+                        Label("Shortcuts & Guide", systemImage: "questionmark.circle")
+                    }
+
+                    Button {
+                        engine.showAbout = true
+                    } label: {
+                        Label("About Dai-Jishow", systemImage: "info.circle")
+                    }
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(toolsHighlighted ? Color.accentColor : .primary)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Circle())
                 }
+                .djGlassCapsule(
+                    interactive: true,
+                    tint: engine.namesToggleFlash ? .accentColor : nil
+                )
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
+                .djAccessibleControl(label: "Study tools and settings")
             }
-            .alert("Create Deck", isPresented: $showNewDeckAlert) {
-                TextField("Deck name", text: $newDeckName)
-                Button("Create") {
-                    engine.studyStore.createDeck(named: newDeckName)
-                    newDeckName = ""
-                }
-                Button("Cancel", role: .cancel) {
-                    newDeckName = ""
-                }
-            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            .padding(.bottom, 6)
         }
     }
-}
 
-// MARK: - Settings & About Tab
+    private func compactLandscapeTopBar(highContrast: Bool) -> some View {
+        let isFisheye = engine.activeScreen == .fisheye
+        let showLegendPills = isFisheye && workspaceWidth >= 700
+        let showInlineBookmark = isFisheye && workspaceWidth >= 810
+        let toolsHighlighted = engine.recallMode != .full || engine.includeNames || engine.namesToggleFlash
 
-private struct IOSSettingsTab: View {
-    @ObservedObject var engine: DaiJishowEngine
+        return DJGlassContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                // Compact Back / Forward / Deck capsule
+                HStack(spacing: 1) {
+                    Button {
+                        engine.goBack()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 24, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!engine.canGoBack)
+                    .djAccessibleControl(label: "Back")
 
-    private var appVersion: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        if let short, let build, short != build {
-            return "\(short) (build \(build))"
-        }
-        return short ?? build ?? "0.2.0"
-    }
+                    Button {
+                        engine.goForward()
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 24, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!engine.canGoForward)
+                    .djAccessibleControl(label: "Forward")
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Appearance & Recall") {
-                    Picker("Appearance", selection: $engine.appearanceMode) {
-                        ForEach(AppAppearanceMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
+                    Button {
+                        djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.85)) {
+                            if engine.isZStackOpen {
+                                engine.isZStackOpen = false
+                            } else {
+                                engine.openHistoryStack()
+                            }
                         }
+                    } label: {
+                        HStack(spacing: 2) {
+                            Image(systemName: "square.stack.3d.down.right")
+                                .font(.caption2.weight(.semibold))
+                            if !engine.history.isEmpty {
+                                Text("\(engine.history.count)")
+                                    .font(.caption2.monospacedDigit().weight(.bold))
+                            }
+                        }
+                        .padding(.horizontal, 5)
+                        .frame(height: 30)
+                        .contentShape(Rectangle())
+                    }
+                    .djAccessibleControl(
+                        label: "Navigation Deck",
+                        value: engine.history.isEmpty ? "Empty" : "\(engine.history.count) items",
+                        selected: engine.isZStackOpen
+                    )
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 3)
+                .frame(height: 32)
+                .djGlassCapsule(interactive: true)
+                .fixedSize()
+
+                // Compact Search capsule
+                Button {
+                    openCompactSearch()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                        Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
+                            .font(.caption)
+                            .foregroundStyle(hasQuery ? .primary : .secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if !engine.searchQuery.isEmpty {
+                            Button {
+                                engine.searchQuery = ""
+                                engine.searchResults = []
+                                engine.englishMatches = []
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .djAccessibleControl(label: "Clear search")
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(
+                        minWidth: isFisheye ? 98 : 180,
+                        idealWidth: isFisheye ? 148 : 300,
+                        maxWidth: isFisheye ? 172 : .infinity
+                    )
+                    .frame(height: 32)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .djGlassCapsule(interactive: true)
+                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search")
+
+                if isFisheye {
+                    Spacer(minLength: 0)
+
+                    // Merged Fisheye Mode Segmented Picker
+                    Picker("Graph Mode", selection: $engine.fisheyeMode) {
+                        Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
+                        Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
+                        Text("Components").tag(DJ_EDGE_COMPONENTS)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .fixedSize()
+                    .accessibilityLabel("Graph Mode")
+                    .onChange(of: engine.fisheyeMode) { _, _ in
+                        if engine.activeScreen == .fisheye, let cp = engine.activeKanji?.codepoint {
+                            let ratio = Float(max(0.5, workspaceWidth / max(1.0, workspaceHeight - 80)))
+                            engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: ratio)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+
+                    if showLegendPills {
+                        HStack(spacing: 8) {
+                            compactLandscapeLegendDot(color: Color(red: 0.22, green: 0.74, blue: 0.97), label: "Core")
+                            compactLandscapeLegendDot(color: Color(red: 0.20, green: 0.83, blue: 0.60), label: "Jōyō")
+                            compactLandscapeLegendDot(color: Color(red: 0.98, green: 0.75, blue: 0.14), label: "Literary")
+                        }
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .djGlassCapsule()
+                        .fixedSize()
+                    }
+
+                    if showInlineBookmark, let kanji = engine.activeKanji {
+                        BookmarkDeckControl(
+                            engine: engine,
+                            studyStore: engine.studyStore,
+                            item: engine.studyItem(for: kanji),
+                            compact: true
+                        )
+                    }
+                } else {
+                    Spacer(minLength: 0)
+                }
+
+                // Unified Options, Fisheye Settings & Study Tools Menu
+                Menu {
+                    if isFisheye {
+                        if !showInlineBookmark, let kanji = engine.activeKanji {
+                            let item = engine.studyItem(for: kanji)
+                            let isSaved = !engine.studyStore.deckIds(containingItemId: item.id).isEmpty
+                            Button {
+                                engine.studyStore.toggleStar(item)
+                            } label: {
+                                Label(
+                                    isSaved ? "Saved in Decks" : "Save \(kanji.glyph) to Favorites",
+                                    systemImage: isSaved ? "star.fill" : "star"
+                                )
+                            }
+                            Divider()
+                        }
+
+                        Section("Fisheye Graph") {
+                            let effectiveCount = (6...8).contains(engine.maxFisheyePerSide) ? engine.maxFisheyePerSide : 7
+                            ForEach([6, 7, 8], id: \.self) { count in
+                                Button {
+                                    engine.maxFisheyePerSide = count
+                                    if let cp = engine.activeKanji?.codepoint {
+                                        let ratio = Float(max(0.5, workspaceWidth / max(1.0, workspaceHeight - 80)))
+                                        engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: ratio)
+                                    }
+                                } label: {
+                                    Label(
+                                        count == 7 ? "Top 7 per side (Compact)" : "Top \(count) per side",
+                                        systemImage: effectiveCount == count ? "checkmark" : "circle"
+                                    )
+                                }
+                            }
+
+                            Button {
+                                engine.showFisheyePercentages.toggle()
+                            } label: {
+                                Label(
+                                    "% Share Labels",
+                                    systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
+                                )
+                            }
+                        }
+
+                        Section("Kanji Tier Legend") {
+                            Label("Core (Rank ≤ 2,500)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
+                            Label("Jōyō (Rank ≤ 12,000)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.20, green: 0.83, blue: 0.60))
+                            Label("Literary (Rank > 12,000)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.98, green: 0.75, blue: 0.14))
+                            Label("Kyūjitai / Legacy", systemImage: "circle.fill")
+                                .tint(Color(red: 0.65, green: 0.55, blue: 0.98))
+                        }
+
+                        Divider()
                     }
 
                     Picker("Recall Mode", selection: $engine.recallMode) {
@@ -470,53 +1242,1192 @@ private struct IOSSettingsTab: View {
                             Text(mode.rawValue).tag(mode)
                         }
                     }
-                }
 
-                Section("Spatial Fisheye") {
-                    Stepper("Max per hemisphere: \(engine.maxFisheyePerSide)", value: $engine.maxFisheyePerSide, in: 4...30)
-                    Toggle("Show compound share percentages", isOn: $engine.showFisheyePercentages)
-                }
-
-                Section("About Dai-Jishow") {
-                    HStack {
-                        Text("Version")
-                        Spacer()
-                        Text(appVersion)
-                            .foregroundStyle(.secondary)
+                    Button {
+                        engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
+                    } label: {
+                        Label(
+                            engine.includeNames ? "Proper Names (人名): On" : "Proper Names (人名): Off",
+                            systemImage: engine.includeNames ? "checkmark.circle.fill" : "person.crop.circle"
+                        )
                     }
-                    Text("App code is licensed under MIT. The bundled offline corpus (daijishow.db) is separately licensed under Creative Commons BY-SA / BY licenses.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
 
-                Section("Corpus Attributions & Licenses") {
-                    ForEach(DaiJishowCredits.sources) { credit in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(credit.name)
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                if let licenseURL = URL(string: credit.licenseURL) {
-                                    Link(credit.license, destination: licenseURL)
-                                        .font(.caption.weight(.semibold))
+                    if !engine.recentKanji.isEmpty {
+                        Menu("Recent Kanji") {
+                            ForEach(Array(engine.recentKanji.prefix(8)), id: \.self) { cp in
+                                if let scalar = UnicodeScalar(cp) {
+                                    let glyph = String(scalar)
+                                    Button("Open \(glyph) in Fisheye") {
+                                        engine.openFisheye(codepoint: cp)
+                                    }
                                 }
                             }
-                            Text(credit.attribution)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(credit.role)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            if let siteURL = URL(string: credit.url) {
-                                Link("Upstream notice & documentation", destination: siteURL)
-                                    .font(.caption2)
-                            }
                         }
-                        .padding(.vertical, 2)
+                    }
+
+                    Divider()
+
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Label("Settings…", systemImage: "gearshape")
+                    }
+
+                    Button {
+                        engine.showHelp = true
+                    } label: {
+                        Label("Shortcuts & Guide", systemImage: "questionmark.circle")
+                    }
+
+                    Button {
+                        engine.showAbout = true
+                    } label: {
+                        Label("About Dai-Jishow", systemImage: "info.circle")
+                    }
+                } label: {
+                    Image(systemName: isFisheye ? "line.3.horizontal.decrease.circle" : "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(toolsHighlighted ? Color.accentColor : .primary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Circle())
+                }
+                .djGlassCapsule(
+                    interactive: true,
+                    tint: engine.namesToggleFlash ? .accentColor : nil
+                )
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
+                .fixedSize()
+                .djAccessibleControl(label: "Fisheye options and study tools")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func compactLandscapeLegendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(label)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func compactBottomArea(highContrast: Bool) -> some View {
+        if isShortLandscape {
+            compactLandscapeBottomBar(highContrast: highContrast)
+        } else {
+            VStack(spacing: 6) {
+                if !engine.history.isEmpty && !(isPortraitWorkspace && engine.activeScreen == .fisheye) {
+                    compactBreadcrumbStrip(highContrast: highContrast)
+                }
+
+                compactScreenDock(highContrast: highContrast)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func compactLandscapeBottomBar(highContrast: Bool) -> some View {
+        let idx = min(max(0, engine.historyIndex), max(0, engine.history.count - 1))
+        let indexLabel = workspaceWidth >= 780 ? "Kanji Index" : "Index"
+
+        return HStack(spacing: 6) {
+            if !engine.history.isEmpty {
+                let currentCrumb = engine.history[idx]
+                HStack(spacing: 4) {
+                    if engine.history.count > 1 {
+                        Menu {
+                            ForEach(Array(engine.history.enumerated()), id: \.element.id) { itemIdx, crumb in
+                                Button {
+                                    engine.jumpToHistory(index: itemIdx)
+                                } label: {
+                                    if itemIdx == idx {
+                                        Label("\(itemIdx + 1). \(crumb.label)", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(itemIdx + 1). \(crumb.label)")
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 2) {
+                                Image(systemName: "ellipsis")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .frame(height: 22)
+                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                        }
+                        .fixedSize()
+                        .djAccessibleControl(label: "History trail (\(engine.history.count) steps)")
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 7.5, weight: .bold))
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Button {
+                        engine.jumpToHistory(index: idx)
+                    } label: {
+                        Text(currentCrumb.label)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: 88, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                .fixedSize()
+
+                Divider()
+                    .frame(height: 18)
+                    .opacity(0.22)
+            }
+
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2) {
+                        compactDockButton(
+                            id: ActiveScreenKind.fisheye,
+                            title: "Fisheye",
+                            systemImage: "circle.hexagongrid.fill",
+                            isActive: engine.activeScreen == .fisheye,
+                            slim: true
+                        ) {
+                            let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                            engine.openFisheye(codepoint: cp)
+                        }
+
+                        compactDockButton(
+                            id: ActiveScreenKind.kanjiLookup,
+                            title: indexLabel,
+                            systemImage: "character.book.closed.fill",
+                            isActive: engine.activeScreen == .kanjiLookup,
+                            slim: true
+                        ) {
+                            engine.openKanjiLookup()
+                        }
+
+                        compactDockButton(
+                            id: ActiveScreenKind.radicalBuilder,
+                            title: "Radicals",
+                            systemImage: "puzzlepiece.extension.fill",
+                            isActive: engine.activeScreen == .radicalBuilder,
+                            slim: true
+                        ) {
+                            engine.openRadicalBuilder()
+                        }
+
+                        compactDockButton(
+                            id: ActiveScreenKind.wordCosmos,
+                            title: "Cloud",
+                            systemImage: "sparkles",
+                            isActive: engine.activeScreen == .wordCosmos,
+                            slim: true
+                        ) {
+                            engine.openWordCosmos()
+                        }
+
+                        compactDockButton(
+                            id: ActiveScreenKind.compoundKanji,
+                            title: "Compounds",
+                            systemImage: "square.split.2x2.fill",
+                            isActive: engine.activeScreen == .compoundKanji,
+                            slim: true
+                        ) {
+                            engine.openCompoundKanji()
+                        }
+
+                        compactDockButton(
+                            id: ActiveScreenKind.studyLibrary,
+                            title: "Decks",
+                            systemImage: "star.square.on.square.fill",
+                            badgeCount: engine.studyStore.totalSavedCount,
+                            isActive: engine.activeScreen == .studyLibrary,
+                            slim: true
+                        ) {
+                            engine.openStudyLibrary()
+                        }
+                    }
+                }
+                .layoutPriority(1)
+                .onChange(of: engine.activeScreen) { _, newScreen in
+                    djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
+                        proxy.scrollTo(newScreen, anchor: .center)
                     }
                 }
             }
-            .navigationTitle("Settings")
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .djGlassCapsule(interactive: true)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.24 : 0.12), radius: 8, x: 0, y: 3)
+        .padding(.horizontal, 8)
+        .padding(.top, 2)
+        .padding(.bottom, 4)
+    }
+
+    private func compactBreadcrumbStrip(highContrast: Bool) -> some View {
+        HStack(spacing: 6) {
+            if engine.history.count > 4 {
+                Menu {
+                    ForEach(Array(engine.history.enumerated()), id: \.element.id) { idx, crumb in
+                        Button("\(idx + 1). \(crumb.label)") {
+                            engine.jumpToHistory(index: idx)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                }
+                .djAccessibleControl(label: "History trail menu")
+            }
+
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(engine.history.enumerated()), id: \.element.id) { idx, crumb in
+                            if idx > 0 {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Button {
+                                engine.jumpToHistory(index: idx)
+                            } label: {
+                                Text(crumb.label)
+                                    .font(.caption2.weight(idx == engine.historyIndex ? .bold : .medium))
+                                    .foregroundStyle(idx == engine.historyIndex ? Color.accentColor : .primary.opacity(0.85))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        Capsule().fill(
+                                            idx == engine.historyIndex
+                                                ? Color.accentColor.opacity(0.20)
+                                                : Color.primary.opacity(0.08)
+                                        )
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            .id(idx)
+                        }
+                    }
+                }
+                .onChange(of: engine.historyIndex) { _, newIdx in
+                    djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
+                        proxy.scrollTo(newIdx, anchor: .trailing)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .djGlassCapsule()
+    }
+
+    private func compactScreenDock(highContrast: Bool) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    compactDockButton(
+                        id: ActiveScreenKind.fisheye,
+                        title: "Fisheye",
+                        systemImage: "circle.hexagongrid.fill",
+                        isActive: engine.activeScreen == .fisheye
+                    ) {
+                        let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                        engine.openFisheye(codepoint: cp)
+                    }
+
+                    compactDockButton(
+                        id: ActiveScreenKind.kanjiLookup,
+                        title: "Index",
+                        systemImage: "character.book.closed.fill",
+                        isActive: engine.activeScreen == .kanjiLookup
+                    ) {
+                        engine.openKanjiLookup()
+                    }
+
+                    compactDockButton(
+                        id: ActiveScreenKind.radicalBuilder,
+                        title: "Radicals",
+                        systemImage: "puzzlepiece.extension.fill",
+                        isActive: engine.activeScreen == .radicalBuilder
+                    ) {
+                        engine.openRadicalBuilder()
+                    }
+
+                    compactDockButton(
+                        id: ActiveScreenKind.wordCosmos,
+                        title: "Cloud",
+                        systemImage: "sparkles",
+                        isActive: engine.activeScreen == .wordCosmos
+                    ) {
+                        engine.openWordCosmos()
+                    }
+
+                    compactDockButton(
+                        id: ActiveScreenKind.compoundKanji,
+                        title: "Compounds",
+                        systemImage: "square.split.2x2.fill",
+                        isActive: engine.activeScreen == .compoundKanji
+                    ) {
+                        engine.openCompoundKanji()
+                    }
+
+                    compactDockButton(
+                        id: ActiveScreenKind.studyLibrary,
+                        title: "Decks",
+                        systemImage: "star.square.on.square.fill",
+                        badgeCount: engine.studyStore.totalSavedCount,
+                        isActive: engine.activeScreen == .studyLibrary
+                    ) {
+                        engine.openStudyLibrary()
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+            }
+            .onChange(of: engine.activeScreen) { _, newScreen in
+                djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
+                    proxy.scrollTo(newScreen, anchor: .center)
+                }
+            }
+        }
+        .djGlassCapsule(interactive: true)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.14), radius: 10, x: 0, y: 4)
+    }
+
+    private func compactDockButton(
+        id: ActiveScreenKind,
+        title: String,
+        systemImage: String,
+        badgeCount: Int = 0,
+        isActive: Bool,
+        slim: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: slim ? 3 : 5) {
+                Image(systemName: systemImage)
+                    .font(slim ? .system(size: 11, weight: .semibold) : .caption.weight(.semibold))
+                Text(title)
+                    .font(slim ? .system(size: 11.5, weight: isActive ? .semibold : .medium) : .caption.weight(isActive ? .semibold : .medium))
+                if badgeCount > 0 {
+                    Text("\(badgeCount)")
+                        .font(.caption2.monospacedDigit().weight(.bold))
+                        .padding(.horizontal, slim ? 4 : 5)
+                        .padding(.vertical, 1)
+                        .background(
+                            Capsule().fill(
+                                isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.14)
+                            )
+                        )
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(isActive ? .white : .primary)
+            .padding(.horizontal, slim ? 8 : 11)
+            .frame(height: slim ? 27 : 34)
+            .background(
+                Capsule().fill(isActive ? Color.accentColor : Color.clear)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .id(id)
+        .djAccessibleControl(label: title, selected: isActive)
+    }
+
+    // MARK: - iPhone / Compact Omni-Search Overlay
+
+    private func openCompactSearch() {
+        if !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+            engine.performSearch()
+        }
+        djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.88)) {
+            isCompactSearchPresented = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            isCompactSearchFieldFocused = true
+        }
+    }
+
+    private func closeCompactSearch() {
+        isCompactSearchFieldFocused = false
+        djWithAnimation(reduceMotion, .spring(response: 0.25, dampingFraction: 0.90)) {
+            isCompactSearchPresented = false
+        }
+    }
+
+    private func compactSearchOverlay(highContrast: Bool) -> some View {
+        let pillFill = Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07)
+        let pillBorder = DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.16, highContrast: highContrast)
+
+        return ZStack {
+            DJTheme.workspaceBackground(
+                for: colorScheme,
+                reduceTransparency: reduceTransparency,
+                highContrast: highContrast
+            )
+            .opacity(reduceTransparency ? 1.0 : 0.94)
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // Header search bar + Cancel
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+
+                        TextField("Kanji, kana, romaji, English…", text: $engine.searchQuery)
+                            .font(.body)
+                            .textFieldStyle(.plain)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($isCompactSearchFieldFocused)
+                            .onChange(of: engine.searchQuery) { _, _ in
+                                engine.performSearch()
+                            }
+                            .onSubmit {
+                                engine.submitSearchQuery()
+                                closeCompactSearch()
+                            }
+
+                        Button {
+                            engine.searchContainsMode.toggle()
+                        } label: {
+                            Text(engine.searchContainsMode ? "Contains" : "Prefix")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule().fill(
+                                        engine.searchContainsMode
+                                            ? Color.accentColor.opacity(0.24)
+                                            : Color.primary.opacity(0.08)
+                                    )
+                                )
+                                .foregroundStyle(engine.searchContainsMode ? Color.accentColor : .secondary)
+                        }
+                        .buttonStyle(.plain)
+
+                        if !engine.searchQuery.isEmpty {
+                            Button {
+                                engine.searchQuery = ""
+                                engine.searchResults = []
+                                engine.englishMatches = []
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .djGlassCapsule()
+
+                    Button("Cancel") {
+                        closeCompactSearch()
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+
+                // Quick controls: Names toggle + Recent Kanji chips
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Button {
+                            engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: engine.includeNames ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+                                    .font(.caption)
+                                Text(engine.includeNames ? "Names On" : "Names Off")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(engine.includeNames ? Color.accentColor : .primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule().fill(engine.includeNames ? Color.accentColor.opacity(0.18) : pillFill)
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    engine.includeNames ? Color.accentColor.opacity(0.45) : pillBorder,
+                                    lineWidth: 1
+                                )
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        if !engine.recentKanji.isEmpty {
+                            Divider().frame(height: 18)
+                            ForEach(Array(engine.recentKanji.prefix(8)), id: \.self) { cp in
+                                if let scalar = UnicodeScalar(cp) {
+                                    let glyph = String(scalar)
+                                    Button {
+                                        engine.openFisheye(codepoint: cp)
+                                        closeCompactSearch()
+                                    } label: {
+                                        Text(glyph)
+                                            .font(.subheadline.weight(.bold))
+                                            .frame(width: 30, height: 30)
+                                            .background(Circle().fill(pillFill))
+                                            .overlay(Circle().strokeBorder(pillBorder, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 4)
+                }
+
+                // Horizontally scrollable filter chips so results remain roomy above the keyboard
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if !engine.searchFilters.isEmpty {
+                            Button {
+                                engine.searchFilters = []
+                            } label: {
+                                Label("Clear", systemImage: "xmark.circle.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(Capsule().fill(pillFill))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ForEach(SearchFilter.allCases) { filter in
+                            filterChipButton(for: filter)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                }
+
+                Divider().opacity(0.4)
+
+                // Results list
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        if engine.nameNudge != nil {
+                            nameNudgeBanner(compact: true)
+                                .padding(.bottom, 4)
+                        }
+
+                        let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                        if !hasQuery {
+                            compactSearchEmptyPrompt
+                        } else {
+                            let filtered = engine.filteredSearchResults
+                            if filtered.isEmpty && engine.englishMatches.isEmpty {
+                                if engine.searchResults.isEmpty {
+                                    VStack(spacing: 6) {
+                                        Image(systemName: "magnifyingglass")
+                                            .font(.title3)
+                                            .foregroundStyle(.secondary)
+                                        Text("No entries matched \"\(engine.searchQuery)\".")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 36)
+                                } else {
+                                    noFilterMatchRow
+                                }
+                            } else {
+                                if !filtered.isEmpty {
+                                    ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, hit in
+                                        compactSearchResultRow(
+                                            for: hit,
+                                            isSelected: engine.selectedSearchIndex == idx
+                                        )
+                                    }
+                                } else if !engine.searchResults.isEmpty {
+                                    noFilterMatchRow
+                                }
+
+                                if !engine.englishMatches.isEmpty {
+                                    englishMatchesHeader
+                                        .padding(.top, 6)
+                                    let baseIdx = engine.searchFilters.isEmpty ? filtered.count : Int.max
+                                    ForEach(Array(engine.englishMatches.enumerated()), id: \.element.id) { offset, hit in
+                                        compactSearchResultRow(
+                                            for: hit,
+                                            isSelected: engine.selectedSearchIndex == (baseIdx == Int.max ? -1 : baseIdx + offset)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+        }
+    }
+
+    private var compactSearchEmptyPrompt: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Type kanji, hiragana, katakana, romaji, or an English meaning.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Text("Tap Prefix / Contains to switch between prefix ranking and substring search, or filter by JLPT level and part of speech above.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .djGlassRect(cornerRadius: 16)
+        .padding(.top, 8)
+    }
+
+    private func compactSearchResultRow(for hit: WordHit, isSelected: Bool) -> some View {
+        Button {
+            engine.openWordEntry(entryId: hit.id)
+            engine.searchResults = []
+            engine.englishMatches = []
+            closeCompactSearch()
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(hit.displayHeadword)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.primary)
+
+                    if engine.recallMode != .hideKana && !hit.kanaHead.isEmpty && hit.kanaHead != hit.displayHeadword {
+                        Text(hit.kanaHead)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if engine.studyStore.isWordSaved(hit.id) {
+                        Image(systemName: "star.fill")
+                            .font(.caption)
+                            .foregroundStyle(.yellow)
+                    }
+
+                    if hit.isName {
+                        Text("Name")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.purple.opacity(0.25)))
+                            .foregroundStyle(.purple)
+                    }
+                }
+
+                if engine.recallMode != .hideGloss {
+                    Text(hit.primaryGloss)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.045))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(isSelected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Copy") {
+                engine.copyText("\(hit.displayHeadword)  \(hit.kanaHead)  \(hit.primaryGloss)")
+            }
+            Button(engine.studyStore.isWordSaved(hit.id) ? "Remove Bookmark" : "Save to Favorites") {
+                engine.toggleSaveWordHit(hit)
+            }
+        }
+    }
+
+    // MARK: - iPad / Regular Floating Search Dropdown
+
+    private func dismissRegularSearchDropdown() {
+        engine.searchResults = []
+        engine.englishMatches = []
+        isRegularSearchFocused = false
+    }
+
+    private func regularSearchDropdown(availableWidth: CGFloat) -> some View {
+        let leadingPad: CGFloat = availableWidth < 900 ? 16 : 132
+        return VStack {
+            HStack {
+                GlassCard(cornerRadius: 18, highlightOpacity: 0.35) {
+                    VStack(spacing: 0) {
+                        if engine.nameNudge != nil {
+                            nameNudgeBanner(compact: false)
+                            Divider().opacity(0.4)
+                        }
+                        filterChipRow
+                        Divider().opacity(0.4)
+                        resultsBody(availableWidth: availableWidth)
+                    }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: engine.nameNudge?.id)
+                }
+                .padding(.leading, leadingPad)
+                .padding(.trailing, 20)
+                Spacer(minLength: 0)
+            }
+            Spacer()
+        }
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder
+    private func nameNudgeBanner(compact: Bool) -> some View {
+        if let nudge = engine.nameNudge {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: nudge.autoEnabled
+                          ? "person.crop.circle.badge.plus"
+                          : "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.accentColor)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        if nudge.autoEnabled {
+                            Text("Found the name \(nudge.hit.displayHeadword)")
+                                .font(.subheadline.weight(.semibold))
+                            Text("\(nudge.hit.kanaHead)  ·  \(nudge.hit.primaryGloss)  ·  Names turned on")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("Names are off — \(nudge.hit.displayHeadword) looks like what you meant")
+                                .font(.subheadline.weight(.semibold))
+                            Text("\(nudge.hit.kanaHead)  ·  \(nudge.hit.primaryGloss)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Spacer()
+
+                    if !compact {
+                        nameNudgeActionButton(nudge: nudge)
+                    }
+
+                    Button {
+                        engine.dismissNameNudge()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .djAccessibleControl(label: "Dismiss name suggestion")
+                }
+
+                if compact {
+                    nameNudgeActionButton(nudge: nudge)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.accentColor.opacity(0.10))
+            )
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+
+    @ViewBuilder
+    private func nameNudgeActionButton(nudge: NameNudge) -> some View {
+        if nudge.autoEnabled {
+            Button("Undo") {
+                engine.undoNamesAutoEnable()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        } else {
+            Button("Turn on Names") {
+                engine.turnOnNamesFromNudge()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+        }
+    }
+
+    @ViewBuilder
+    private func resultsBody(availableWidth: CGFloat) -> some View {
+        if engine.englishMatches.isEmpty {
+            mainResultsColumn
+                .frame(maxWidth: 640, maxHeight: 420)
+        } else if availableWidth >= 820 {
+            HStack(alignment: .top, spacing: 0) {
+                mainResultsColumn
+                    .frame(maxWidth: .infinity, maxHeight: 420)
+                Divider().opacity(0.5)
+                englishResultsColumn
+                    .frame(maxWidth: 300, maxHeight: 420)
+            }
+            .frame(maxWidth: 920, maxHeight: 420)
+        } else {
+            VStack(spacing: 0) {
+                mainResultsColumn
+                    .frame(maxWidth: 640, maxHeight: 260)
+                Divider().opacity(0.5)
+                englishResultsColumn
+                    .frame(maxWidth: 640, maxHeight: 190)
+            }
+            .frame(maxWidth: 640)
+        }
+    }
+
+    @ViewBuilder
+    private var mainResultsColumn: some View {
+        let filtered = engine.filteredSearchResults
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    if filtered.isEmpty {
+                        noFilterMatchRow
+                    } else {
+                        ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, hit in
+                            regularSearchResultRow(for: hit, isSelected: engine.selectedSearchIndex == idx)
+                                .id(idx)
+                        }
+                    }
+                }
+                .padding(8)
+            }
+            .onChange(of: engine.selectedSearchIndex) { _, newIdx in
+                if newIdx < filtered.count {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        proxy.scrollTo(newIdx)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var englishResultsColumn: some View {
+        let baseIdx = engine.searchFilters.isEmpty ? engine.filteredSearchResults.count : Int.max
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    englishMatchesHeader
+                    ForEach(Array(engine.englishMatches.enumerated()), id: \.element.id) { offset, hit in
+                        let combinedIdx = baseIdx + offset
+                        regularSearchResultRow(for: hit, isSelected: engine.selectedSearchIndex == combinedIdx)
+                            .id(combinedIdx)
+                    }
+                }
+                .padding(8)
+            }
+            .onChange(of: engine.selectedSearchIndex) { _, newIdx in
+                if newIdx >= baseIdx {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        proxy.scrollTo(newIdx)
+                    }
+                }
+            }
+        }
+    }
+
+    private func regularSearchResultRow(for hit: WordHit, isSelected: Bool = false) -> some View {
+        Button {
+            engine.openWordEntry(entryId: hit.id)
+            dismissRegularSearchDropdown()
+        } label: {
+            HStack(spacing: 12) {
+                Text(hit.displayHeadword)
+                    .font(.title3.weight(.bold))
+                    .frame(minWidth: 74, alignment: .leading)
+
+                if engine.recallMode != .hideKana {
+                    Text(hit.kanaHead)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(minWidth: 86, alignment: .leading)
+                }
+
+                if engine.recallMode != .hideGloss {
+                    Text(hit.primaryGloss)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                if hit.isName {
+                    Text("Name")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.purple.opacity(0.25)))
+                        .foregroundStyle(.purple)
+                }
+
+                if isSelected {
+                    Image(systemName: "return")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.clear)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(isSelected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .djAccessibleControl(
+            label: "\(hit.displayHeadword), \(hit.kanaHead)",
+            hint: "Open dictionary entry",
+            value: hit.primaryGloss,
+            selected: isSelected
+        )
+        .contextMenu {
+            Button("Copy") {
+                engine.copyText("\(hit.displayHeadword)  \(hit.kanaHead)  \(hit.primaryGloss)")
+            }
+            Button(engine.studyStore.isWordSaved(hit.id) ? "Remove Bookmark" : "Save to Favorites") {
+                engine.toggleSaveWordHit(hit)
+            }
+        }
+    }
+
+    // MARK: - Shared Search Filter Chips & Banners
+
+    private func filterChipButton(for filter: SearchFilter) -> some View {
+        let active = engine.searchFilters.contains(filter)
+        let tint = filter.tint
+        return Button {
+            engine.toggleSearchFilter(filter)
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 7, height: 7)
+                Text(filter.rawValue)
+                    .font(.caption2.weight(.semibold))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                Capsule().fill(active ? tint : tint.opacity(0.13))
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(tint.opacity(active ? 0.55 : 0.28), lineWidth: 1)
+            )
+            .foregroundStyle(active ? .white : tint)
+        }
+        .buttonStyle(.plain)
+        .djAccessibleControl(
+            label: "Filter: \(filter.rawValue)",
+            hint: searchFilterTooltip(for: filter),
+            selected: active
+        )
+    }
+
+    private var filterChipRow: some View {
+        WrappingHStack(alignment: .top, horizontalSpacing: 6, verticalSpacing: 6) {
+            ForEach(SearchFilter.allCases) { filter in
+                filterChipButton(for: filter)
+            }
+            if !engine.searchFilters.isEmpty {
+                Button {
+                    engine.searchFilters = []
+                } label: {
+                    Label("Clear", systemImage: "xmark.circle")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .djAccessibleControl(label: "Clear all search filters")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var noFilterMatchRow: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+            Text("No results match these filters.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text("Try removing a chip, or clear filters.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    private var englishMatchesHeader: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "character.bubble")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text("Also in English glosses")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 3)
+    }
+
+    private func searchFilterTooltip(for filter: SearchFilter) -> String {
+        switch filter {
+        case .common:       return "Common only — overall frequency rank ≤ 12,000 (Jōyō-grade words)."
+        case .nouns:        return "Nouns."
+        case .verbs:        return "Verbs — ichidan, godan, and other verb forms."
+        case .adjectives:   return "Adjectives — i- (keiyoushi) and na- (keiyogo / adjectival nouns)."
+        case .adverbs:      return "Adverbs."
+        case .particles:    return "Particles."
+        case .onomatopoeia: return "Onomatopoeia & mimetic expressions (擬音語・擬態語)."
+        case .yojijukugo:   return "Yojijukugo — four-character idiomatic compounds (四字熟語)."
+        case .idioms:       return "Idiomatic expressions (慣用句)."
+        case .proverbs:     return "Proverbs & sayings (諺)."
+        case .keigo:        return "Honorific, humble, and polite language (敬語)."
+        case .colloquial:   return "Colloquial and slang expressions."
+        case .jlpt5:        return "JLPT N5 — \(DaiJishowEngine.jlptLevelDescription(5))"
+        case .jlpt4:        return "JLPT N4 — \(DaiJishowEngine.jlptLevelDescription(4))"
+        case .jlpt3:        return "JLPT N3 — \(DaiJishowEngine.jlptLevelDescription(3))"
+        case .jlpt2:        return "JLPT N2 — \(DaiJishowEngine.jlptLevelDescription(2))"
+        case .jlpt1:        return "JLPT N1 — \(DaiJishowEngine.jlptLevelDescription(1))"
+        case .grade1:       return "Grade 1 kanji compounds (小学 1年生)."
+        case .grade2:       return "Grade 2 kanji compounds (小学 2年生)."
+        case .grade3:       return "Grade 3 kanji compounds (小学 3年生)."
+        }
+    }
+
+    private var regularBreadcrumbViewer: some View {
+        HStack(spacing: 8) {
+            if engine.history.count > 6 {
+                Menu {
+                    ForEach(Array(engine.history.enumerated()), id: \.element.id) { idx, crumb in
+                        Button("\(idx + 1). \(crumb.label)") {
+                            engine.jumpToHistory(index: idx)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize()
+                .djAccessibleControl(label: "History trail menu", value: "\(engine.history.count) steps")
+            }
+
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(engine.history.enumerated()), id: \.element.id) { idx, crumb in
+                            if idx > 0 {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(Color.primary.opacity(0.38))
+                                    .accessibilityHidden(true)
+                            }
+
+                            Button {
+                                engine.jumpToHistory(index: idx)
+                            } label: {
+                                Text(crumb.label)
+                                    .font(.caption.weight(idx == engine.historyIndex ? .bold : .medium))
+                                    .foregroundStyle(idx == engine.historyIndex ? Color.accentColor : Color.primary.opacity(0.85))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        Capsule().fill(idx == engine.historyIndex ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.08))
+                                    )
+                                    .overlay(
+                                        Capsule().strokeBorder(idx == engine.historyIndex ? Color.accentColor.opacity(0.65) : Color.clear, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            .id(idx)
+                            .djAccessibleControl(
+                                label: crumb.label,
+                                hint: "Jump to step \(idx + 1) in navigation history",
+                                selected: idx == engine.historyIndex
+                            )
+                        }
+                    }
+                }
+                .onChange(of: engine.historyIndex) { _, newIdx in
+                    djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
+                        proxy.scrollTo(newIdx, anchor: .trailing)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .djGlassCapsule()
+        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 4)
+    }
+
+    private var databaseMissingBanner: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "cylinder.split.1x2.fill")
+                .font(.system(size: 54))
+                .foregroundStyle(.secondary)
+            Text("daijishow.db Not Found")
+                .font(.title2.weight(.bold))
+            Text("Build daijishow.db with tools/corpus-builder/build_corpus.py and bundle it with the app target.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+        }
+        .padding(28)
+        .djGlassRect(cornerRadius: 22)
+        .padding()
     }
 }

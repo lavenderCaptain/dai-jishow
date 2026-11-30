@@ -1,30 +1,37 @@
-// AppChrome.swift — standard macOS application chrome:
-//   • AboutView  — the "About Dai-Jishow" sheet (version, credits, and the
-//                  upstream source / license shout-outs that keep us compliant).
-//   • SettingsView — the Preferences scene (⌘,): display, recall, fisheye.
-//
-// The app is a SwiftPM executable, so the About panel reads its version from the
-// bundle's Info.plist when packaged as a .app and falls back gracefully when run
-// as a bare dev binary.
+// AppChrome.swift — standard application chrome:
+//   • AboutView    — the "About Dai-Jishow" sheet (version, credits, and the
+//                    upstream source / license shout-outs that keep us compliant).
+//   • SettingsView — Preferences (⌘,): display, recall, fisheye.
+//   • HelpSheetView — keyboard shortcuts & search tips.
 
 import SwiftUI
 #if os(macOS)
 import AppKit
+#elseif canImport(UIKit) && !os(watchOS)
+import UIKit
 #endif
 
 // Upstream credits live in platform-apple/Shared/DaiJishowCredits.swift.
 
 // MARK: - About
 
-/// The standard "About" panel, presented as a sheet from the app menu.
+/// The standard "About" panel, presented as a sheet.
 struct AboutView: View {
     @ObservedObject var engine: DaiJishowEngine
     @Environment(\.dismiss) private var dismiss
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var isCompactWidth: Bool {
+        #if os(macOS)
+        return false
+        #else
+        return horizontalSizeClass == .compact
+        #endif
+    }
 
     private var appName: String {
-        // Prefer the display name (what the menu bar / Finder show), then the
-        // bundle name, then a sane literal — so the headline always reads
-        // "Dai-Jishow", even as a bare dev binary with no Info.plist.
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
             ?? "Dai-Jishow"
@@ -44,12 +51,12 @@ struct AboutView: View {
             // Header: icon + identity
             HStack(alignment: .center, spacing: 16) {
                 aboutIcon
-                    .frame(width: 72, height: 72)
+                    .frame(width: isCompactWidth ? 60 : 72, height: isCompactWidth ? 60 : 72)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appName)
-                        .font(.largeTitle.weight(.bold))
+                        .font(isCompactWidth ? .title.weight(.bold) : .largeTitle.weight(.bold))
                     Text("日本語辞書 · a Japanese dictionary & study dashboard")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -74,14 +81,16 @@ struct AboutView: View {
                     .foregroundStyle(.secondary)
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         ForEach(DaiJishowCredits.sources, id: \.name) { credit in
                             creditRow(credit)
                         }
                     }
                     .padding(.vertical, 2)
                 }
+                #if os(macOS)
                 .frame(maxHeight: 260)
+                #endif
             }
 
             Divider()
@@ -98,10 +107,13 @@ struct AboutView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(28)
+        .padding(isCompactWidth ? 20 : 28)
+        #if os(macOS)
         .frame(minWidth: 500, idealWidth: 560, maxWidth: 640, minHeight: 480, idealHeight: 580)
+        #endif
     }
 
     @ViewBuilder
@@ -113,7 +125,6 @@ struct AboutView: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
         } else {
-            // Fallback when running the bare dev binary (no bundle icon).
             Image(systemName: "character.book.closed.fill")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -121,30 +132,37 @@ struct AboutView: View {
                 .padding(18)
         }
         #else
-        Image(systemName: "character.book.closed.fill")
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .foregroundStyle(Color.accentColor)
-            .padding(18)
+        if let icon = UIImage(named: "AppIcon") {
+            Image(uiImage: icon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+        } else {
+            Image(systemName: "character.book.closed.fill")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .foregroundStyle(Color.accentColor)
+                .padding(14)
+                .background(Color.accentColor.opacity(0.14))
+        }
         #endif
     }
 
+    @ViewBuilder
     private func creditRow(_ credit: DataCredit) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(credit.name)
-                .font(.callout.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minWidth: 150, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 2) {
+        if isCompactWidth {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(credit.name)
+                        .font(.callout.weight(.semibold))
+                    Spacer()
+                    licenseBadge(credit)
+                }
                 Text(credit.role)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Text(credit.attribution)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let url = URL(string: credit.url) {
                     Link(destination: url) {
                         Text(credit.url)
@@ -152,27 +170,51 @@ struct AboutView: View {
                             .foregroundStyle(Color.accentColor)
                             .lineLimit(1)
                     }
-                } else {
-                    Text(credit.url)
-                        .font(.caption2)
-                        .foregroundStyle(Color.accentColor)
-                        .lineLimit(1)
                 }
             }
+            .padding(.vertical, 2)
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                Text(credit.name)
+                    .font(.callout.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: 150, alignment: .leading)
 
-            Spacer(minLength: 8)
-
-            if let licURL = URL(string: credit.licenseURL) {
-                Link(destination: licURL) {
-                    Text(credit.license)
-                        .font(.caption2.weight(.heavy))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(credit.role)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(credit.attribution)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let url = URL(string: credit.url) {
+                        Link(destination: url) {
+                            Text(credit.url)
+                                .font(.caption2)
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
+                    } else {
+                        Text(credit.url)
+                            .font(.caption2)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
                 }
-                .help("View \(credit.license) license deed")
-            } else {
+
+                Spacer(minLength: 8)
+
+                licenseBadge(credit)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func licenseBadge(_ credit: DataCredit) -> some View {
+        if let licURL = URL(string: credit.licenseURL) {
+            Link(destination: licURL) {
                 Text(credit.license)
                     .font(.caption2.weight(.heavy))
                     .foregroundStyle(.secondary)
@@ -180,6 +222,14 @@ struct AboutView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.primary.opacity(0.08)))
             }
+            .help("View \(credit.license) license deed")
+        } else {
+            Text(credit.license)
+                .font(.caption2.weight(.heavy))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
         }
     }
 }
@@ -190,12 +240,41 @@ struct AboutView: View {
 /// take effect live across the whole app.
 struct SettingsView: View {
     @ObservedObject var engine: DaiJishowEngine
+    #if !os(macOS)
+    @Environment(\.dismiss) private var dismiss
+    @State private var showAboutSheet = false
+    @State private var showHelpSheet = false
+    #endif
 
     private var hasJapaneseGlossesInActiveEntry: Bool {
         engine.activeEntry?.hasJapaneseGlosses ?? false
     }
 
     var body: some View {
+        #if os(macOS)
+        settingsForm
+            .frame(minWidth: 460, idealWidth: 500, minHeight: 410)
+        #else
+        NavigationStack {
+            settingsForm
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+                .sheet(isPresented: $showAboutSheet) {
+                    AboutView(engine: engine)
+                }
+                .sheet(isPresented: $showHelpSheet) {
+                    HelpSheetView()
+                }
+        }
+        #endif
+    }
+
+    private var settingsForm: some View {
         Form {
             Section("Appearance") {
                 Picker("Theme", selection: $engine.appearanceMode) {
@@ -204,7 +283,7 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .help("Follow macOS System appearance, or lock Dark or Light mode.")
+                .help("Follow System appearance, or lock Dark or Light mode.")
             }
 
             Section("Display") {
@@ -245,9 +324,24 @@ struct SettingsView: View {
                 Stepper("Ideographs per side: \(engine.maxFisheyePerSide)",
                         value: $engine.maxFisheyePerSide, in: 4...24)
             }
+
+            #if !os(macOS)
+            Section("Reference & Credits") {
+                Button {
+                    showHelpSheet = true
+                } label: {
+                    Label("Search Guide & Shortcuts", systemImage: "keyboard.badge.ellipsis")
+                }
+
+                Button {
+                    showAboutSheet = true
+                } label: {
+                    Label("About Dai-Jishow & Corpus Licenses", systemImage: "info.circle")
+                }
+            }
+            #endif
         }
         .formStyle(.grouped)
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 410)
     }
 }
 
@@ -255,6 +349,17 @@ struct SettingsView: View {
 
 struct HelpSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var isCompactWidth: Bool {
+        #if os(macOS)
+        return false
+        #else
+        return horizontalSizeClass == .compact
+        #endif
+    }
 
     private struct ShortcutRow: Identifiable {
         let id = UUID()
@@ -266,7 +371,7 @@ struct HelpSheetView: View {
     private let navigationShortcuts: [ShortcutRow] = [
         ShortcutRow(keys: "⌘F", title: "Focus Search", detail: "Type kanji, kana, romaji (e.g. dzu, n'ya), or English"),
         ShortcutRow(keys: "⌘[  /  ⌘]", title: "Navigate Back / Forward", detail: "Step through your lookup trail"),
-        ShortcutRow(keys: "⌘\\", title: "Navigation Deck (Z-Stack)", detail: "Scrub visual snapshots with ←/→, trackpad scroll, or Enter"),
+        ShortcutRow(keys: "⌘\\", title: "Navigation Deck (Z-Stack)", detail: "Scrub visual snapshots or swipe cards"),
         ShortcutRow(keys: "⌘⇧F", title: "Kanji Fisheye", detail: "Prefix & suffix compound explorer around a kanji"),
         ShortcutRow(keys: "⌘⇧K", title: "Kanji Index", detail: "Browse by stroke count, reading, SKIP, 4-Corner, or grade"),
         ShortcutRow(keys: "⌘⇧R", title: "7-Slot Radical Builder", detail: "Compose kanji from component radicals"),
@@ -291,7 +396,7 @@ struct HelpSheetView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Dai-Jishow Shortcuts & Search Guide")
-                        .font(.title2.weight(.bold))
+                        .font(isCompactWidth ? .title3.weight(.bold) : .title2.weight(.bold))
                     Text("Offline Japanese dictionary, kanji fisheye, and study decks")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -327,10 +432,13 @@ struct HelpSheetView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(26)
+        .padding(isCompactWidth ? 20 : 26)
+        #if os(macOS)
         .frame(minWidth: 540, idealWidth: 600, minHeight: 460, idealHeight: 560)
+        #endif
     }
 
     private func shortcutSection(_ title: String, rows: [ShortcutRow]) -> some View {
@@ -346,7 +454,7 @@ struct HelpSheetView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Capsule().fill(Color.primary.opacity(0.08)))
-                            .frame(minWidth: 118, alignment: .leading)
+                            .frame(minWidth: isCompactWidth ? 88 : 118, alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(row.title)
                                 .font(.callout.weight(.semibold))

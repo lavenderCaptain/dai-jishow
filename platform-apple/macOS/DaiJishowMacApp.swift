@@ -201,10 +201,6 @@ struct DaiJishowMacApp: App {
 
 }
 
-extension Notification.Name {
-    static let daiJishowFocusSearch = Notification.Name("DaiJishowFocusSearch")
-}
-
 // MARK: - Main Workspace & Persistent Glass Top Bar
 
 struct MainWorkspaceView: View {

@@ -1243,6 +1243,12 @@ final class DaiJishowEngine: ObservableObject {
         if let savedMaxPerSide = d.object(forKey: Self.maxFisheyePerSideKey) as? Int,
            (4...30).contains(savedMaxPerSide) {
             self.maxFisheyePerSide = savedMaxPerSide
+        } else {
+            #if os(iOS) && !os(watchOS)
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                self.maxFisheyePerSide = 7
+            }
+            #endif
         }
         if let savedShowPct = d.object(forKey: Self.showFisheyePercentagesKey) as? Bool {
             self.showFisheyePercentages = savedShowPct

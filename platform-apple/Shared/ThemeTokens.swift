@@ -1,7 +1,11 @@
 // ThemeTokens.swift — adaptive Light/Dark surfaces, accessibility environment tokens,
-// and macOS 26 Liquid Glass wrappers with macOS 14–15 material fallbacks.
+// and macOS/iOS 26 Liquid Glass wrappers with iOS 17 / macOS 14–15 material fallbacks.
 
 import SwiftUI
+
+extension Notification.Name {
+    static let daiJishowFocusSearch = Notification.Name("DaiJishowFocusSearch")
+}
 
 // MARK: - User-Selectable Appearance Mode
 
@@ -150,7 +154,7 @@ func djWithAnimation<Result>(
     }
 }
 
-// MARK: - Liquid Glass Container & Capsule Modifiers (macOS 26+ with macOS 14–15 Fallback)
+// MARK: - Liquid Glass Container & Capsule Modifiers (iOS/macOS 26+ with Material Fallback)
 
 struct DJGlassContainer<Content: View>: View {
     var spacing: CGFloat = 12
@@ -217,6 +221,58 @@ private struct DJGlassCapsuleModifier: ViewModifier {
     }
 }
 
+private struct DJGlassRectModifier: ViewModifier {
+    var cornerRadius: CGFloat
+    var interactive: Bool
+    var tint: Color?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let highContrast = (contrast == .increased)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if reduceTransparency {
+            content
+                .background(
+                    shape.fill(tint?.opacity(0.22) ?? DJTheme.solidGlassFallbackFill(for: colorScheme))
+                )
+                .overlay(
+                    shape.strokeBorder(
+                        DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.24, highContrast: highContrast),
+                        lineWidth: highContrast ? 1.25 : 1
+                    )
+                )
+        } else if #available(macOS 26, iOS 26, watchOS 26, *) {
+            let baseGlass: Glass = {
+                var g = Glass.regular
+                if let tint {
+                    g = g.tint(tint)
+                }
+                if interactive {
+                    g = g.interactive()
+                }
+                return g
+            }()
+            content
+                .glassEffect(baseGlass, in: shape)
+        } else {
+            content
+                .background(
+                    shape
+                        .fill(.ultraThinMaterial)
+                        .overlay(shape.fill(tint?.opacity(0.14) ?? Color.clear))
+                )
+                .overlay(
+                    shape.strokeBorder(
+                        DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.16, highContrast: highContrast),
+                        lineWidth: 1
+                    )
+                )
+        }
+    }
+}
+
 private struct DJAccessibleControlModifier: ViewModifier {
     let label: String
     let hint: String?
@@ -271,6 +327,19 @@ private struct DJAccessibleControlModifier: ViewModifier {
 extension View {
     func djGlassCapsule(interactive: Bool = false, tint: Color? = nil) -> some View {
         modifier(DJGlassCapsuleModifier(interactive: interactive, tint: tint))
+    }
+
+    func djGlassRect(cornerRadius: CGFloat = 20, interactive: Bool = false, tint: Color? = nil) -> some View {
+        modifier(DJGlassRectModifier(cornerRadius: cornerRadius, interactive: interactive, tint: tint))
+    }
+
+    @ViewBuilder
+    func djBorderlessMenu() -> some View {
+        #if os(macOS)
+        self.menuStyle(.borderlessButton)
+        #else
+        self
+        #endif
     }
 
     func djAccessibleControl(
