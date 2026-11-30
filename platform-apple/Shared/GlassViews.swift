@@ -3460,47 +3460,78 @@ struct FisheyeGraphView: View {
                 LazyVStack(spacing: 8) {
                     ForEach(allNodes) { node in
                         HStack(spacing: 12) {
-                            Text(node.glyph)
-                                .font(.title2.weight(.bold))
-                                .foregroundStyle(node.tierColor)
-                                .frame(width: 38, height: 38)
-                                .background(Circle().fill(node.tierColor.opacity(0.16)))
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(node.compoundWord.isEmpty ? node.glyph : node.compoundWord)
-                                        .font(.headline.weight(.bold))
-                                    if !node.compoundKana.isEmpty && engine.recallMode != .hideKana {
-                                        Text(node.compoundKana)
-                                            .font(.subheadline)
-                                            .foregroundStyle(Color.accentColor)
-                                    }
-                                }
-                                if engine.recallMode != .hideGloss && !node.compoundGloss.isEmpty {
-                                    Text(node.compoundGloss)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                            Button {
+                                portraitOverflowSheetSide = nil
+                                engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                            } label: {
+                                Text(node.glyph)
+                                    .font(.title2.weight(.bold))
+                                    .foregroundStyle(node.tierColor)
+                                    .frame(width: 38, height: 38)
+                                    .background(Circle().fill(node.tierColor.opacity(0.16)))
+                                    .overlay(Circle().strokeBorder(node.tierColor.opacity(0.50), lineWidth: 1))
                             }
+                            .buttonStyle(.plain)
+                            .contentShape(Circle())
+                            .djAccessibleControl(
+                                label: "Kanji \(node.glyph)",
+                                hint: "Put \(node.glyph) in Fisheye context"
+                            )
+                            .help("Put \(node.glyph) in Fisheye context")
 
-                            Spacer()
+                            Button {
+                                portraitOverflowSheetSide = nil
+                                if node.topEntryId > 0 {
+                                    engine.openWordEntry(entryId: node.topEntryId)
+                                } else {
+                                    engine.openKanjiDetail(codepoint: node.codepoint)
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(node.compoundWord.isEmpty ? node.glyph : node.compoundWord)
+                                                .font(.headline.weight(.bold))
+                                            if !node.compoundKana.isEmpty && engine.recallMode != .hideKana {
+                                                Text(node.compoundKana)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(Color.accentColor)
+                                            }
+                                        }
+                                        if engine.recallMode != .hideGloss && !node.compoundGloss.isEmpty {
+                                            Text(node.compoundGloss)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
 
-                            Text("\(node.tierLabel) · \(node.shareText)")
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(node.tierColor.opacity(0.18)))
-                                .foregroundStyle(node.tierColor)
+                                    Spacer()
+
+                                    Text("\(node.tierLabel) · \(node.shareText)")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Capsule().fill(node.tierColor.opacity(0.18)))
+                                        .foregroundStyle(node.tierColor)
+
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .djAccessibleControl(
+                                label: node.compoundWord.isEmpty ? node.glyph : node.compoundWord,
+                                hint: node.topEntryId > 0 ? "Open definition for \(node.compoundWord)" : "Open kanji details for \(node.glyph)"
+                            )
+                            .help(node.topEntryId > 0 ? "Open definition for \(node.compoundWord)" : "Open kanji details for \(node.glyph)")
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            engine.selectedFisheyeNode = node
-                            portraitOverflowSheetSide = nil
-                        }
                     }
                 }
                 .padding(16)
