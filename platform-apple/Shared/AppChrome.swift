@@ -333,6 +333,18 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                #if !os(macOS)
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("Portrait layout", selection: $engine.fisheyePortraitLayout) {
+                        ForEach(FisheyePortraitLayout.allCases) { layout in
+                            Text(layout.shortLabel).tag(layout)
+                        }
+                    }
+                    Text(engine.fisheyePortraitLayout.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                #endif
             }
 
             #if !os(macOS)

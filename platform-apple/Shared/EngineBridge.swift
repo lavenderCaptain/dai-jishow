@@ -712,6 +712,42 @@ enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
     }
 }
 
+/// Selectable layout geometry for Portrait Kanji Fisheye view.
+enum FisheyePortraitLayout: String, CaseIterable, Identifiable {
+    case hemispheres = "hemispheres"
+    case curvedArcs = "curvedArcs"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .hemispheres: return "Top / Bottom Hemispheres"
+        case .curvedArcs:  return "Curved Dual Arcs"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .hemispheres: return "Hemispheres"
+        case .curvedArcs:  return "Dual Arcs"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .hemispheres: return "circle.tophalf.filled"
+        case .curvedArcs:  return "circle.lefthalf.filled"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .hemispheres: return "Prefix orbits in upper concentric arcs; suffix orbits in lower arcs"
+        case .curvedArcs:  return "Prefix & suffix curve in left/right elliptical arcs around the center kanji"
+        }
+    }
+}
+
 struct NavBreadcrumb: Identifiable, Equatable {
     let id = UUID()
     let kind: ActiveScreenKind
@@ -789,6 +825,7 @@ final class DaiJishowEngine: ObservableObject {
     private static let maxFisheyePerSideKey = "daijishow.maxFisheyePerSide"
     private static let showFisheyePercentagesKey = "daijishow.showFisheyePercentages"
     private static let fisheyeOverflowBehaviorKey = "daijishow.fisheyeOverflowBehavior"
+    private static let fisheyePortraitLayoutKey = "daijishow.fisheyePortraitLayout"
     private static let recentKanjiKey = "daijishow.recentKanji"
     private static let wordCosmosTierKey = "daijishow.wordCosmosTier"
     private static let wordCosmosLayoutKey = "daijishow.wordCosmosLayout"
@@ -1224,6 +1261,13 @@ final class DaiJishowEngine: ObservableObject {
             }
         }
     }
+    @Published var fisheyePortraitLayout: FisheyePortraitLayout = .hemispheres {
+        didSet {
+            if isBootstrapped {
+                UserDefaults.standard.set(fisheyePortraitLayout.rawValue, forKey: Self.fisheyePortraitLayoutKey)
+            }
+        }
+    }
     @Published var isFisheyeChromeHidden: Bool = false
     @Published var fisheyeMode: dj_fisheye_mode_t = DJ_EDGE_COMPOUNDS
     @Published var selectedFisheyeNode: FisheyeNode?
@@ -1322,6 +1366,10 @@ final class DaiJishowEngine: ObservableObject {
         if let savedOverflowRaw = d.string(forKey: Self.fisheyeOverflowBehaviorKey),
            let overflowBehavior = FisheyeOverflowBehavior(rawValue: savedOverflowRaw) {
             self.fisheyeOverflowBehavior = overflowBehavior
+        }
+        if let savedPortraitLayoutRaw = d.string(forKey: Self.fisheyePortraitLayoutKey),
+           let portraitLayout = FisheyePortraitLayout(rawValue: savedPortraitLayoutRaw) {
+            self.fisheyePortraitLayout = portraitLayout
         }
         if let savedTier = d.string(forKey: Self.wordCosmosTierKey),
            let tier = WordCosmosTier(rawValue: savedTier) {

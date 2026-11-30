@@ -857,7 +857,7 @@ private struct OverflowFanLayout {
     let totalAvailable: Int
 }
 
-private struct PortraitRailPlacedItem: Identifiable {
+private struct PortraitArcPlacedItem: Identifiable {
     let node: FisheyeNode
     let index: Int
     let pos: CGPoint
@@ -869,17 +869,81 @@ private struct PortraitRailPlacedItem: Identifiable {
     var id: String { node.id }
 }
 
-private struct PortraitRailLayoutResult {
-    let placed: [PortraitRailPlacedItem]
+private struct PortraitArcLayoutResult {
+    let placed: [PortraitArcPlacedItem]
     let visibleNodes: [FisheyeNode]
     let allNodes: [FisheyeNode]
     let overflowCount: Int
-    let focusIndex: CGFloat?
+    let totalPages: Int
+    let currentPage: Int
 }
 
 private struct PortraitRailSideChoice: Identifiable {
     let side: UInt8
     var id: UInt8 { side }
+}
+
+private struct BoundedHemisphereShape: Shape {
+    let side: UInt8
+    var cornerRadius: CGFloat = 24
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let r = min(cornerRadius, min(w, h) * 0.22)
+        let flatH = h * 0.42
+        var p = Path()
+
+        if side == 0 {
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY + r))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.minX + r, y: rect.minY),
+                control: CGPoint(x: rect.minX, y: rect.minY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.maxX, y: rect.minY + r),
+                control: CGPoint(x: rect.maxX, y: rect.minY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + flatH))
+            p.addCurve(
+                to: CGPoint(x: rect.midX, y: rect.maxY),
+                control1: CGPoint(x: rect.maxX, y: rect.minY + flatH + (h - flatH) * 0.72),
+                control2: CGPoint(x: rect.maxX - w * 0.20, y: rect.maxY)
+            )
+            p.addCurve(
+                to: CGPoint(x: rect.minX, y: rect.minY + flatH),
+                control1: CGPoint(x: rect.minX + w * 0.20, y: rect.maxY),
+                control2: CGPoint(x: rect.minX, y: rect.minY + flatH + (h - flatH) * 0.72)
+            )
+            p.closeSubpath()
+        } else {
+            p.move(to: CGPoint(x: rect.minX, y: rect.maxY - r))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.minX + r, y: rect.maxY),
+                control: CGPoint(x: rect.minX, y: rect.maxY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.maxY))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.maxX, y: rect.maxY - r),
+                control: CGPoint(x: rect.maxX, y: rect.maxY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - flatH))
+            p.addCurve(
+                to: CGPoint(x: rect.midX, y: rect.minY),
+                control1: CGPoint(x: rect.maxX, y: rect.maxY - flatH - (h - flatH) * 0.72),
+                control2: CGPoint(x: rect.maxX - w * 0.20, y: rect.minY)
+            )
+            p.addCurve(
+                to: CGPoint(x: rect.minX, y: rect.maxY - flatH),
+                control1: CGPoint(x: rect.minX + w * 0.20, y: rect.minY),
+                control2: CGPoint(x: rect.minX, y: rect.maxY - flatH - (h - flatH) * 0.72)
+            )
+            p.closeSubpath()
+        }
+
+        return p
+    }
 }
 
 #if !os(macOS)
@@ -980,11 +1044,12 @@ struct FisheyeGraphView: View {
     @State private var hoveredOverflowPos: CGPoint?
     @State private var peekCenterGloss: Bool = false
     @State private var controlsHeight: CGFloat = 46
-    @State private var portraitControlsHeight: CGFloat = 40
+    @State private var portraitControlsHeight: CGFloat = 68
     @State private var portraitScrubSide: UInt8?
     @State private var portraitScrubProgress: CGFloat = 0
-    @State private var trackpadStartProgress: CGFloat?
-    @State private var trackpadActiveSide: UInt8?
+    @State private var portraitScrubSigned: CGFloat?
+    @State private var trackpadStartSigned: CGFloat?
+    @State private var portraitFocusPoint: CGPoint?
     @State private var portraitOverflowSheetSide: PortraitRailSideChoice?
     @State private var isPortraitCanvasDragging: Bool = false
     @State private var lastHapticNodeId: String?
@@ -2574,7 +2639,20 @@ struct FisheyeGraphView: View {
     }
     #endif
 
-    // MARK: - Portrait 2-Column Vertical Rail Mode (iPhone & iPad Portrait)
+    // MARK: - Portrait Dual-Layout Mode (Top/Bottom Hemispheres & Curved Dual Arcs)
+
+    private func setFisheyeMaxPerSide(_ count: Int, aspectRatio: Float) {
+        collapseOverflow()
+        portraitScrubSide = nil
+        portraitScrubSigned = nil
+        trackpadStartSigned = nil
+        leftOrbitPage = 0
+        rightOrbitPage = 0
+        engine.maxFisheyePerSide = count
+        if let cp = engine.activeKanji?.codepoint {
+            engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
+        }
+    }
 
     @ViewBuilder
     private func portraitFisheyeBody(w: CGFloat, h: CGFloat) -> some View {
@@ -2582,35 +2660,122 @@ struct FisheyeGraphView: View {
         let highContrast = (contrast == .increased)
         let aspectRatio = Float(max(0.45, w / max(1.0, h)))
 
-        let inspectorBottomPad: CGFloat = isPadPortrait ? 14 : 8
-        let inspectorReservedHeight: CGFloat = isPadPortrait ? 122 : 112
-        let topSafeY = portraitControlsHeight + (isPadPortrait ? 44 : 38)
-        let bottomSafeY = max(topSafeY + 140, h - inspectorReservedHeight - inspectorBottomPad - (isPadPortrait ? 16 : 12))
-        let railHeight = max(140, bottomSafeY - topSafeY)
+        let behavior = engine.fisheyeOverflowBehavior
+        let layoutMode = engine.fisheyePortraitLayout
+        let isOverlayExpanded = (expandedOverflowSide != nil && overflowStage > 0)
+        let isFanOpen = isOverlayExpanded && behavior == .radialFan
+        let isBoundedSectorOpen = isOverlayExpanded && behavior == .boundedSector
+        let isDockedSheetOpen = isOverlayExpanded && behavior == .dockedSheet
+        let isAnyExpanded = isFanOpen || isBoundedSectorOpen || isDockedSheetOpen
 
-        let cx = w * 0.5
-        let cy = topSafeY + railHeight * 0.48
-        let centerDiameter: CGFloat = isPadPortrait ? 126 : 100
+        let leftAllNodes = allSideNodes(side: 0)
+        let rightAllNodes = allSideNodes(side: 1)
+        let pageSize = max(1, engine.maxFisheyePerSide)
+        let leftPages = max(1, Int(ceil(Double(leftAllNodes.count) / Double(pageSize))))
+        let rightPages = max(1, Int(ceil(Double(rightAllNodes.count) / Double(pageSize))))
+        let activeLeftPage = min(max(0, leftOrbitPage), leftPages - 1)
+        let activeRightPage = min(max(0, rightOrbitPage), rightPages - 1)
+
+        let leftOverride: [FisheyeNode]? = (behavior == .orbitPaging)
+            ? Array(leftAllNodes.dropFirst(activeLeftPage * pageSize).prefix(pageSize))
+            : nil
+        let rightOverride: [FisheyeNode]? = (behavior == .orbitPaging)
+            ? Array(rightAllNodes.dropFirst(activeRightPage * pageSize).prefix(pageSize))
+            : nil
+
+        let inspectorBottomPad: CGFloat = isPadPortrait ? 14 : 8
+        let inspectorReservedHeight: CGFloat = isDockedSheetOpen ? 16 : (isPadPortrait ? 124 : 114)
+        let topSafeY = portraitControlsHeight + (isPadPortrait ? 38 : 34)
+        let bottomSafeY = max(topSafeY + 200, h - inspectorReservedHeight - inspectorBottomPad - (isPadPortrait ? 12 : 8))
+        let canvasH = max(200, bottomSafeY - topSafeY)
+
+        let dockedShiftX: CGFloat = {
+            guard isDockedSheetOpen, layoutMode == .curvedArcs, let activeSide = expandedOverflowSide else { return 0 }
+            let mag = min(28, w * 0.05)
+            return activeSide == 0 ? -mag : mag
+        }()
+        let dockedShiftY: CGFloat = {
+            guard isDockedSheetOpen, layoutMode == .hemispheres, let activeSide = expandedOverflowSide else { return 0 }
+            let mag = min(96, canvasH * 0.16)
+            return activeSide == 0 ? -mag : mag
+        }()
+
+        let cx = w * 0.5 + dockedShiftX
+        let cy = topSafeY + canvasH * 0.50 + dockedShiftY
+
+        let maxVisibleCount = max((leftOverride ?? Array(leftAllNodes.prefix(pageSize))).count,
+                                  (rightOverride ?? Array(rightAllNodes.prefix(pageSize))).count)
+        let centerDiameter: CGFloat = isPadPortrait ? 122 : (maxVisibleCount >= 16 ? 86 : 96)
         let centerGlyphSize: CGFloat = centerDiameter * 0.43
 
-        let leftLayout = computePortraitRail(
+        let leftLayout = computePortraitArcLayout(
             side: 0,
+            layoutMode: layoutMode,
             w: w,
-            railTop: topSafeY,
-            railBottom: bottomSafeY,
-            centerX: cx,
+            topSafeY: topSafeY,
+            bottomSafeY: bottomSafeY,
+            cx: cx,
+            cy: cy,
             centerDiameter: centerDiameter,
-            isPadPortrait: isPadPortrait
+            isPadPortrait: isPadPortrait,
+            focusPoint: portraitFocusPoint,
+            nodesOverride: leftOverride
         )
-        let rightLayout = computePortraitRail(
+        let rightLayout = computePortraitArcLayout(
             side: 1,
+            layoutMode: layoutMode,
             w: w,
-            railTop: topSafeY,
-            railBottom: bottomSafeY,
-            centerX: cx,
+            topSafeY: topSafeY,
+            bottomSafeY: bottomSafeY,
+            cx: cx,
+            cy: cy,
             centerDiameter: centerDiameter,
-            isPadPortrait: isPadPortrait
+            isPadPortrait: isPadPortrait,
+            focusPoint: portraitFocusPoint,
+            nodesOverride: rightOverride
         )
+
+        let headerHintY = portraitControlsHeight + (isPadPortrait ? 28 : 24)
+        let leftAnchor: CGPoint = {
+            if layoutMode == .hemispheres {
+                return CGPoint(x: w - (isPadPortrait ? 42 : 30), y: headerHintY + (isPadPortrait ? 6 : 4))
+            } else {
+                return CGPoint(x: isPadPortrait ? 42 : 30, y: bottomSafeY - (isPadPortrait ? 18 : 16))
+            }
+        }()
+        let rightAnchor: CGPoint = CGPoint(
+            x: w - (isPadPortrait ? 42 : 30),
+            y: bottomSafeY - (isPadPortrait ? 18 : 16)
+        )
+
+        let dimLeft = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 0)
+        let dimRight = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 1)
+
+        let activeFan: OverflowFanLayout? = {
+            guard isFanOpen, let side = expandedOverflowSide else { return nil }
+            let anchor = (side == 0) ? leftAnchor : rightAnchor
+            let shownCount = (side == 0) ? leftLayout.visibleNodes.count : rightLayout.visibleNodes.count
+            let allSide = (side == 0) ? leftAllNodes : rightAllNodes
+            let extraItems = Array(allSide.dropFirst(shownCount))
+            // Use `extraItems` which already includes both engine trimmed + preview items if any, deduplicated
+            let fanItems = extraItems.isEmpty ? [] : extraItems
+            if layoutMode == .hemispheres && side == 0 {
+                return computeOverflowFan(
+                    side: side,
+                    stage: overflowStage,
+                    anchor: anchor,
+                    extraItems: fanItems.filter { !$0.isOverflowPreview },
+                    fanDownward: true,
+                    inwardDirX: -1.0
+                )
+            }
+            return computeOverflowFan(
+                side: side,
+                stage: overflowStage,
+                anchor: anchor,
+                extraItems: fanItems.filter { !$0.isOverflowPreview }
+            )
+        }()
 
         let maxRailCountForActiveSide = max(
             1,
@@ -2620,63 +2785,101 @@ struct FisheyeGraphView: View {
         )
 
         ZStack {
-            // Interactive canvas + rails region (everything above the fixed bottom readout card)
+            // Interactive canvas + concentric arc region
             ZStack {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        if engine.selectedFisheyeNode != nil {
+                        if isAnyExpanded {
+                            collapseOverflow()
+                        } else if engine.selectedFisheyeNode != nil {
                             djWithAnimation(reduceMotion, .easeOut(duration: 0.18)) {
                                 engine.selectedFisheyeNode = nil
                             }
                         }
                     }
 
-                // Subtle center dividing dashed guide line (split cleanly around the center glyph)
+                if let pt = portraitFocusPoint, !isAnyExpanded, !reduceMotion {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [Color.accentColor.opacity(0.14), Color.accentColor.opacity(0.0)],
+                                center: .center,
+                                startRadius: 6,
+                                endRadius: 80
+                            )
+                        )
+                        .frame(width: 160, height: 160)
+                        .position(pt)
+                        .allowsHitTesting(false)
+                }
+
+                // Subtle center dividing dashed guide line
                 Path { p in
                     let gap = centerDiameter * 0.5 + 10
-                    let topEnd = max(topSafeY - 6, cy - gap)
-                    if topEnd > topSafeY - 6 {
-                        p.move(to: CGPoint(x: cx, y: topSafeY - 6))
-                        p.addLine(to: CGPoint(x: cx, y: topEnd))
-                    }
-                    let botStart = min(bottomSafeY + 4, cy + gap)
-                    if bottomSafeY + 4 > botStart {
-                        p.move(to: CGPoint(x: cx, y: botStart))
-                        p.addLine(to: CGPoint(x: cx, y: bottomSafeY + 4))
+                    if layoutMode == .hemispheres {
+                        let leftEnd = max(18, cx - gap)
+                        if leftEnd > 18 {
+                            p.move(to: CGPoint(x: 18, y: cy))
+                            p.addLine(to: CGPoint(x: leftEnd, y: cy))
+                        }
+                        let rightStart = min(w - 18, cx + gap)
+                        if w - 18 > rightStart {
+                            p.move(to: CGPoint(x: rightStart, y: cy))
+                            p.addLine(to: CGPoint(x: w - 18, y: cy))
+                        }
+                    } else {
+                        let topEnd = max(topSafeY - 6, cy - gap)
+                        if topEnd > topSafeY - 6 {
+                            p.move(to: CGPoint(x: cx, y: topSafeY - 6))
+                            p.addLine(to: CGPoint(x: cx, y: topEnd))
+                        }
+                        let botStart = min(bottomSafeY + 4, cy + gap)
+                        if bottomSafeY + 4 > botStart {
+                            p.move(to: CGPoint(x: cx, y: botStart))
+                            p.addLine(to: CGPoint(x: cx, y: bottomSafeY + 4))
+                        }
                     }
                 }
                 .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
                 .foregroundStyle(Color.primary.opacity(0.14))
                 .allowsHitTesting(false)
 
-                // Connecting curves from Center Kanji to visible rail bubbles
+                // Connecting curves from Center Kanji to visible arc bubbles
                 ForEach(leftLayout.placed + rightLayout.placed) { item in
                     let node = item.node
-                    let isActive = item.isFocused || activeInspectorNode?.id == node.id
-                    let targetEdgeOffset = (node.side == 0 ? 1.0 : -1.0) * (item.bubbleDiameter * 0.5)
-                    let targetX = item.pos.x + targetEdgeOffset
-                    let lineEnd = CGPoint(x: targetX, y: item.pos.y)
+                    let sideDimmed = (node.side == 0) ? dimLeft : dimRight
+                    let isActive = !sideDimmed && (item.isFocused || activeInspectorNode?.id == node.id)
+                    let dx = item.pos.x - cx
+                    let dy = item.pos.y - cy
+                    let dist = max(1.0, hypot(dx, dy))
+                    let trim = item.bubbleDiameter * 0.5
+                    let lineEnd = CGPoint(
+                        x: item.pos.x - (dx / dist) * trim,
+                        y: item.pos.y - (dy / dist) * trim
+                    )
+                    let ctrl = (layoutMode == .hemispheres)
+                        ? CGPoint(x: cx + (lineEnd.x - cx) * 0.22, y: cy + (lineEnd.y - cy) * 0.48)
+                        : CGPoint(x: cx + (lineEnd.x - cx) * 0.48, y: cy + (lineEnd.y - cy) * 0.22)
 
                     Path { path in
                         path.move(to: CGPoint(x: cx, y: cy))
-                        path.addQuadCurve(
-                            to: lineEnd,
-                            control: CGPoint(x: cx + (targetX - cx) * 0.42, y: item.pos.y)
-                        )
+                        path.addQuadCurve(to: lineEnd, control: ctrl)
                     }
                     .stroke(
-                        node.tierColor.opacity(isActive ? 0.88 : (0.20 * item.opacity)),
-                        lineWidth: isActive ? 2.4 : 1.15
+                        node.tierColor.opacity(sideDimmed ? 0.05 : (isActive ? 0.88 : (0.22 * item.opacity))),
+                        lineWidth: isActive ? 2.4 : 1.2
                     )
                     .allowsHitTesting(false)
                 }
 
-                // Peripheral rail bubbles (tier-colored glass circles sized by % prevalence, % moved to readout card)
+                // Peripheral arc bubbles
                 ForEach(leftLayout.placed + rightLayout.placed) { item in
                     let node = item.node
+                    let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                     let isSelected = engine.selectedFisheyeNode?.id == node.id
-                    let isActive = item.isFocused || isSelected
+                    let isActive = !sideDimmed && (item.isFocused || isSelected)
+                    let showPct = engine.showFisheyePercentages && item.bubbleDiameter >= 28
 
                     Button {
                         guard !isPortraitCanvasDragging else { return }
@@ -2689,30 +2892,38 @@ struct FisheyeGraphView: View {
                             triggerPortraitSelectionHaptic(for: node.id)
                         }
                     } label: {
-                        Text(node.glyph)
-                            .font(.system(size: item.fontSize, weight: isActive ? .heavy : (item.isEmphasized ? .bold : .semibold)))
-                            .foregroundStyle(.primary)
-                            .frame(width: item.bubbleDiameter, height: item.bubbleDiameter)
-                            .background {
-                                Circle()
-                                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.ultraThinMaterial))
-                                    .overlay(
-                                        Circle()
-                                            .fill(node.tierColor.opacity(isActive ? 0.24 : 0.08))
-                                    )
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(
-                                                node.tierColor.opacity(isActive ? 1.0 : 0.72),
-                                                style: tierStrokeStyle(for: node.commonalityTier, highlighted: isActive)
-                                            )
-                                    )
+                        VStack(spacing: 0.5) {
+                            Text(node.glyph)
+                                .font(.system(size: item.fontSize, weight: isActive ? .heavy : (item.isEmphasized ? .bold : .semibold)))
+                                .foregroundStyle(.primary)
+                            if showPct {
+                                Text(node.shareText)
+                                    .font(.system(size: max(7.5, item.bubbleDiameter * 0.19), weight: .bold, design: .rounded))
+                                    .foregroundStyle(node.tierColor)
+                                    .lineLimit(1)
                             }
-                            .shadow(
-                                color: node.tierColor.opacity(isActive ? 0.45 : 0.16),
-                                radius: isActive ? 12 : 6
-                            )
-                            .contentShape(Circle())
+                        }
+                        .frame(width: item.bubbleDiameter, height: item.bubbleDiameter)
+                        .background {
+                            Circle()
+                                .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.ultraThinMaterial))
+                                .overlay(
+                                    Circle()
+                                        .fill(node.tierColor.opacity(isActive ? 0.24 : 0.08))
+                                )
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(
+                                            node.tierColor.opacity(isActive ? 1.0 : 0.72),
+                                            style: tierStrokeStyle(for: node.commonalityTier, highlighted: isActive)
+                                        )
+                                )
+                        }
+                        .shadow(
+                            color: node.tierColor.opacity(isActive ? 0.45 : 0.16),
+                            radius: isActive ? 12 : 6
+                        )
+                        .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .djAccessibleControl(
@@ -2721,60 +2932,63 @@ struct FisheyeGraphView: View {
                         value: node.compoundWord.isEmpty ? nil : node.compoundWord,
                         selected: isSelected
                     )
-                    .opacity(item.opacity)
+                    .opacity(sideDimmed ? 0.12 : item.opacity)
+                    .allowsHitTesting(!sideDimmed)
                     .position(item.pos)
                     .zIndex(isActive ? 22 : (item.isEmphasized ? 12 : 6))
                 }
 
-                // Rail header labels + optional overflow pills for dense kanji (> 28 per side)
-                HStack {
-                    HStack(spacing: 6) {
-                        Text("← PREFIX")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.primary.opacity(portraitScrubSide == 0 ? 0.85 : 0.45))
-                        if leftLayout.overflowCount > 0 {
-                            Button {
-                                portraitOverflowSheetSide = PortraitRailSideChoice(side: 0)
-                            } label: {
-                                Text("+\(leftLayout.overflowCount)")
+                // Directional labels
+                if !isBoundedSectorOpen {
+                    if layoutMode == .hemispheres {
+                        VStack {
+                            HStack {
+                                Text("↑ PREFIX")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                                    .foregroundStyle(Color.primary.opacity(portraitScrubSide == 0 ? 0.88 : 0.48))
+                                Spacer()
                             }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Spacer()
-                    HStack(spacing: 6) {
-                        if rightLayout.overflowCount > 0 {
-                            Button {
-                                portraitOverflowSheetSide = PortraitRailSideChoice(side: 1)
-                            } label: {
-                                Text("+\(rightLayout.overflowCount)")
+                            .padding(.horizontal, isPadPortrait ? 28 : 16)
+                            .padding(.top, portraitControlsHeight + (isPadPortrait ? 18 : 14))
+
+                            Spacer()
+
+                            HStack {
+                                Text("↓ SUFFIX")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                                    .foregroundStyle(Color.primary.opacity(portraitScrubSide == 1 ? 0.88 : 0.48))
+                                Spacer()
                             }
-                            .buttonStyle(.plain)
+                            .padding(.horizontal, isPadPortrait ? 28 : 16)
+                            .padding(.bottom, inspectorReservedHeight + inspectorBottomPad + 8)
                         }
-                        Text("SUFFIX →")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.primary.opacity(portraitScrubSide == 1 ? 0.85 : 0.45))
+                        .allowsHitTesting(false)
+                    } else {
+                        HStack {
+                            Text("← PREFIX")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color.primary.opacity(portraitScrubSide == 0 ? 0.88 : 0.48))
+                            Spacer()
+                            Text("SUFFIX →")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color.primary.opacity(portraitScrubSide == 1 ? 0.88 : 0.48))
+                        }
+                        .padding(.horizontal, isPadPortrait ? 32 : 16)
+                        .padding(.top, portraitControlsHeight + (isPadPortrait ? 18 : 14))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .allowsHitTesting(false)
                     }
                 }
-                .padding(.horizontal, isPadPortrait ? 32 : 16)
-                .padding(.top, portraitControlsHeight + 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 // Center Kanji glyph
                 if let kanji = engine.activeKanji {
                     let hideCenterGloss = (engine.recallMode == .hideGloss && !peekCenterGloss)
                     Button {
-                        engine.openKanjiDetail(codepoint: kanji.codepoint)
+                        if isAnyExpanded {
+                            collapseOverflow()
+                        } else {
+                            engine.openKanjiDetail(codepoint: kanji.codepoint)
+                        }
                     } label: {
                         VStack(spacing: 1) {
                             Text(kanji.glyph)
@@ -2817,37 +3031,273 @@ struct FisheyeGraphView: View {
                     .buttonStyle(.plain)
                     .djAccessibleControl(
                         label: "Center kanji \(kanji.glyph)",
-                        hint: "Open kanji detail for \(kanji.glyph)"
+                        hint: isAnyExpanded ? "Close overflow explorer" : "Open kanji detail for \(kanji.glyph)"
                     )
+                    .opacity(isBoundedSectorOpen ? 0.72 : 1.0)
                     .position(x: cx, y: cy)
                     .zIndex(18)
+                }
+
+                // Classic Overflow Fan-out bubbles
+                if let fan = activeFan {
+                    ForEach(fan.placed) { item in
+                        let sub = item.node
+                        let dockScale: CGFloat = {
+                            guard let pt = overflowPointerPos else { return 0.94 }
+                            let dist = hypot(item.pos.x - pt.x, item.pos.y - pt.y)
+                            let radius: CGFloat = 76.0
+                            if dist < radius {
+                                let t = cos((dist / radius) * (.pi / 2.0))
+                                return 1.0 + 0.46 * t * t
+                            } else {
+                                return 0.90
+                            }
+                        }()
+
+                        let baseSize: CGFloat = engine.showFisheyePercentages ? 42.0 : 36.0
+                        let diam = baseSize * dockScale
+                        let isSelected = engine.selectedFisheyeNode?.id == sub.id
+                        let active = isSelected
+
+                        Button {
+                            if isSelected {
+                                engine.openFisheye(codepoint: sub.codepoint, recordHistory: true)
+                            } else {
+                                djWithAnimation(reduceMotion, .spring(response: 0.25, dampingFraction: 0.8)) {
+                                    engine.selectedFisheyeNode = sub
+                                }
+                                triggerPortraitSelectionHaptic(for: sub.id)
+                            }
+                        } label: {
+                            VStack(spacing: 0) {
+                                Text(sub.glyph)
+                                    .font(.system(size: 15.0 * dockScale, weight: active ? .bold : .semibold))
+                                    .foregroundStyle(.primary)
+                                if engine.showFisheyePercentages {
+                                    Text(sub.shareText)
+                                        .font(.system(size: max(9, 8.2 * dockScale), weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(sub.tierColor)
+                                }
+                            }
+                            .frame(width: diam, height: diam)
+                            .background {
+                                Circle()
+                                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.ultraThinMaterial))
+                                    .overlay(Circle().fill(sub.tierColor.opacity(active ? 0.36 : 0.18)))
+                                    .overlay(
+                                        Circle().strokeBorder(
+                                            active ? Color.primary : sub.tierColor.opacity(0.85),
+                                            style: tierStrokeStyle(for: sub.commonalityTier, highlighted: active)
+                                        )
+                                    )
+                            }
+                            .shadow(color: active ? sub.tierColor.opacity(0.55) : Color.black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 8)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: diam, height: diam)
+                        .contentShape(Circle())
+                        .position(item.pos)
+                        .zIndex(25.0 + Double(dockScale * 10.0))
+                        .transition(.scale(scale: 0.35).combined(with: .opacity))
+                    }
+                }
+
+                // Overflow: Bounded Sector / Bounded Hemisphere
+                if isBoundedSectorOpen, let activeSide = expandedOverflowSide {
+                    let sectorNodes = (activeSide == 0) ? leftAllNodes : rightAllNodes
+                    if layoutMode == .hemispheres {
+                        boundedHemisphereOverlay(
+                            side: activeSide,
+                            nodes: sectorNodes,
+                            w: w,
+                            h: h,
+                            centerDiameter: centerDiameter
+                        )
+                        .zIndex(34)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: activeSide == 0 ? .top : .bottom).combined(with: .opacity))
+                    } else {
+                        boundedSectorOverlay(
+                            side: activeSide,
+                            nodes: sectorNodes,
+                            w: w,
+                            h: h,
+                            cx: cx,
+                            centerDiameter: centerDiameter
+                        )
+                        .zIndex(34)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: activeSide == 0 ? .leading : .trailing).combined(with: .opacity))
+                    }
+                }
+
+                // Overflow: Docked Sheet
+                if isDockedSheetOpen, let activeSide = expandedOverflowSide {
+                    let sheetNodes = (activeSide == 0) ? leftAllNodes : rightAllNodes
+                    let serverOverflow = (activeSide == 0) ? engine.leftOverflowCount : engine.rightOverflowCount
+                    let baseCount = (activeSide == 0) ? engine.fisheyeNodes.filter { $0.side == 0 }.count : engine.fisheyeNodes.filter { $0.side == 1 }.count
+                    let totalEstimate = max(sheetNodes.count, baseCount + serverOverflow)
+                    let topClearance: CGFloat = portraitControlsHeight + (isPadPortrait ? 18 : 12)
+
+                    if layoutMode == .hemispheres {
+                        dockedHemisphereSheet(
+                            side: activeSide,
+                            nodes: sheetNodes,
+                            totalEstimate: totalEstimate,
+                            w: w,
+                            h: h,
+                            topClearance: topClearance
+                        )
+                        .zIndex(35)
+                        .transition(reduceMotion ? .opacity : .move(edge: activeSide == 0 ? .bottom : .top).combined(with: .opacity))
+                    } else {
+                        dockedOverflowSheet(
+                            side: activeSide,
+                            nodes: sheetNodes,
+                            totalEstimate: totalEstimate,
+                            w: w,
+                            h: h,
+                            topClearance: topClearance,
+                            compact: !isPadPortrait
+                        )
+                        .zIndex(35)
+                        .transition(reduceMotion ? .opacity : .move(edge: activeSide == 0 ? .trailing : .leading).combined(with: .opacity))
+                    }
+                }
+
+                // Overflow Triggers or Orbit Paging Steppers
+                if !isBoundedSectorOpen {
+                    if behavior == .orbitPaging {
+                        if leftPages > 1 {
+                            orbitPagingControl(
+                                side: 0,
+                                page: activeLeftPage,
+                                totalPages: leftPages,
+                                totalNodes: leftAllNodes.count,
+                                pageSize: pageSize,
+                                anchor: leftAnchor,
+                                canvasWidth: w,
+                                compact: !isPadPortrait,
+                                customPillX: layoutMode == .hemispheres ? max(70, w - (isPadPortrait ? 82 : 66)) : nil
+                            )
+                        }
+                        if rightPages > 1 {
+                            orbitPagingControl(
+                                side: 1,
+                                page: activeRightPage,
+                                totalPages: rightPages,
+                                totalNodes: rightAllNodes.count,
+                                pageSize: pageSize,
+                                anchor: rightAnchor,
+                                canvasWidth: w,
+                                compact: !isPadPortrait
+                            )
+                        }
+                    } else {
+                        if leftLayout.overflowCount > 0 && !(isDockedSheetOpen && expandedOverflowSide != 0) {
+                            overflowTriggerButton(
+                                side: 0,
+                                totalOverflow: leftLayout.overflowCount,
+                                shownCount: (isFanOpen && expandedOverflowSide == 0) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: leftAnchor,
+                                compact: !isPadPortrait
+                            )
+                        }
+                        if rightLayout.overflowCount > 0 && !(isDockedSheetOpen && expandedOverflowSide != 1) {
+                            overflowTriggerButton(
+                                side: 1,
+                                totalOverflow: rightLayout.overflowCount,
+                                shownCount: (isFanOpen && expandedOverflowSide == 1) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: rightAnchor,
+                                compact: !isPadPortrait
+                            )
+                        }
+                    }
                 }
             }
             .contentShape(Rectangle())
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6, coordinateSpace: .local)
                     .onChanged { value in
+                        guard !isBoundedSectorOpen && !isDockedSheetOpen else { return }
                         isPortraitCanvasDragging = true
                         let loc = value.location
-                        guard loc.y <= bottomSafeY + 12 else { return }
-                        let side: UInt8 = loc.x < cx ? 0 : 1
-                        let nodes = (side == 0) ? leftLayout.visibleNodes : rightLayout.visibleNodes
-                        guard !nodes.isEmpty else { return }
 
-                        let u = max(0.0, min(1.0, (loc.y - topSafeY) / max(1.0, railHeight)))
-                        portraitScrubSide = side
-                        portraitScrubProgress = u
+                        if let fan = activeFan, let activeSide = expandedOverflowSide {
+                            let anchor = (activeSide == 0) ? leftAnchor : rightAnchor
+                            let distFromAnchor = hypot(loc.x - anchor.x, loc.y - anchor.y)
+                            let withinSide = (layoutMode == .hemispheres)
+                                ? (activeSide == 0 ? loc.y <= cy + 40 : loc.y >= cy - 40)
+                                : (activeSide == 0 ? loc.x <= cx + 40 : loc.x >= cx - 40)
+                            if withinSide && distFromAnchor <= fan.maxRadius + 72.0 {
+                                overflowPointerPos = loc
+                                let baseSize: CGFloat = engine.showFisheyePercentages ? 42.0 : 36.0
+                                var bestSub: FisheyeNode?
+                                var bestDist: CGFloat = .greatestFiniteMagnitude
+                                for item in fan.placed {
+                                    let d = hypot(item.pos.x - loc.x, item.pos.y - loc.y)
+                                    let dockScale: CGFloat = d < 76.0 ? (1.0 + 0.46 * pow(cos((d / 76.0) * (.pi / 2.0)), 2)) : 0.90
+                                    let hitR = max(34.0, (baseSize * dockScale) * 0.72)
+                                    if d <= hitR && d < bestDist {
+                                        bestDist = d
+                                        bestSub = item.node
+                                    }
+                                }
+                                if let sub = bestSub, engine.selectedFisheyeNode?.id != sub.id {
+                                    engine.selectedFisheyeNode = sub
+                                    triggerPortraitSelectionHaptic(for: sub.id)
+                                }
+                                return
+                            }
+                        }
 
-                        let nearestIdx = max(0, min(nodes.count - 1, Int((u * CGFloat(nodes.count - 1)).rounded())))
-                        let node = nodes[nearestIdx]
-                        if engine.selectedFisheyeNode?.id != node.id {
-                            engine.selectedFisheyeNode = node
-                            triggerPortraitSelectionHaptic(for: node.id)
+                        guard loc.y <= bottomSafeY + 14 else { return }
+                        portraitFocusPoint = loc
+
+                        let hitLayoutLeft = computePortraitArcLayout(
+                            side: 0,
+                            layoutMode: layoutMode,
+                            w: w,
+                            topSafeY: topSafeY,
+                            bottomSafeY: bottomSafeY,
+                            cx: cx,
+                            cy: cy,
+                            centerDiameter: centerDiameter,
+                            isPadPortrait: isPadPortrait,
+                            focusPoint: loc,
+                            nodesOverride: leftOverride
+                        )
+                        let hitLayoutRight = computePortraitArcLayout(
+                            side: 1,
+                            layoutMode: layoutMode,
+                            w: w,
+                            topSafeY: topSafeY,
+                            bottomSafeY: bottomSafeY,
+                            cx: cx,
+                            cy: cy,
+                            centerDiameter: centerDiameter,
+                            isPadPortrait: isPadPortrait,
+                            focusPoint: loc,
+                            nodesOverride: rightOverride
+                        )
+
+                        var bestNode: FisheyeNode?
+                        var bestDist: CGFloat = .greatestFiniteMagnitude
+                        for item in (hitLayoutLeft.placed + hitLayoutRight.placed) {
+                            let d = hypot(loc.x - item.pos.x, loc.y - item.pos.y)
+                            let hitRadius = max(36.0, item.bubbleDiameter * 0.80)
+                            if d <= hitRadius && d < bestDist {
+                                bestDist = d
+                                bestNode = item.node
+                            }
+                        }
+                        if let bestNode, engine.selectedFisheyeNode?.id != bestNode.id {
+                            engine.selectedFisheyeNode = bestNode
+                            triggerPortraitSelectionHaptic(for: bestNode.id)
                         }
                     }
                     .onEnded { _ in
+                        overflowPointerPos = nil
                         djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
-                            portraitScrubSide = nil
+                            portraitFocusPoint = nil
                         }
                         lastHapticNodeId = nil
                         DispatchQueue.main.async {
@@ -2856,82 +3306,241 @@ struct FisheyeGraphView: View {
                     }
             )
 
-            // Overlaid single-row Portrait Top Controls + Fixed Bottom Live Readout & Trackpad Card
-            VStack(spacing: 0) {
-                portraitControlsBar(w: w, isPadPortrait: isPadPortrait, aspectRatio: aspectRatio)
-                    .background(
-                        GeometryReader { barGeo in
-                            Color.clear
-                                .onAppear { portraitControlsHeight = barGeo.size.height }
-                                .onChange(of: barGeo.size.height) { _, newH in portraitControlsHeight = newH }
-                        }
-                    )
-                    .padding(.horizontal, isPadPortrait ? 20 : 12)
-                    .padding(.top, isPadPortrait ? 12 : 6)
+            // Overlaid Top Controls + Fixed Bottom Live Readout & Scrubber Card
+            if !isBoundedSectorOpen {
+                VStack(spacing: 0) {
+                    portraitControlsBar(w: w, isPadPortrait: isPadPortrait, aspectRatio: aspectRatio)
+                        .background(
+                            GeometryReader { barGeo in
+                                Color.clear
+                                    .onAppear { portraitControlsHeight = barGeo.size.height }
+                                    .onChange(of: barGeo.size.height) { _, newH in portraitControlsHeight = newH }
+                            }
+                        )
+                        .padding(.horizontal, isPadPortrait ? 20 : 12)
+                        .padding(.top, isPadPortrait ? 12 : 6)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                portraitInspectorTrackpadCard(
-                    w: w,
-                    isPadPortrait: isPadPortrait,
-                    prefixCount: leftLayout.allNodes.count,
-                    suffixCount: rightLayout.allNodes.count,
-                    activeSideNodeCount: maxRailCountForActiveSide,
-                    leftNodes: leftLayout.visibleNodes,
-                    rightNodes: rightLayout.visibleNodes
-                )
-                .padding(.horizontal, isPadPortrait ? 20 : 12)
-                .padding(.bottom, inspectorBottomPad)
+                    if !isDockedSheetOpen {
+                        portraitInspectorTrackpadCard(
+                            w: w,
+                            isPadPortrait: isPadPortrait,
+                            prefixCount: leftAllNodes.count,
+                            suffixCount: rightAllNodes.count,
+                            activeSideNodeCount: maxRailCountForActiveSide,
+                            leftNodes: leftLayout.visibleNodes,
+                            rightNodes: rightLayout.visibleNodes
+                        )
+                        .padding(.horizontal, isPadPortrait ? 20 : 12)
+                        .padding(.bottom, inspectorBottomPad)
+                    }
+                }
+                .zIndex(32)
             }
-            .zIndex(32)
         }
         .onChange(of: engine.activeKanji?.codepoint) { _, _ in
             peekCenterGloss = false
             portraitScrubSide = nil
-            trackpadStartProgress = nil
-            trackpadActiveSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            portraitFocusPoint = nil
             portraitOverflowSheetSide = nil
+            leftOrbitPage = 0
+            rightOrbitPage = 0
             lastHapticNodeId = nil
+            collapseOverflow()
+        }
+        .onChange(of: engine.fisheyeMode) { _, _ in
+            portraitScrubSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            portraitFocusPoint = nil
+            leftOrbitPage = 0
+            rightOrbitPage = 0
+            collapseOverflow()
+        }
+        .onChange(of: engine.fisheyeOverflowBehavior) { _, _ in
+            portraitScrubSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            leftOrbitPage = 0
+            rightOrbitPage = 0
+            collapseOverflow()
+        }
+        .onChange(of: engine.fisheyePortraitLayout) { _, _ in
+            portraitScrubSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            portraitFocusPoint = nil
+            collapseOverflow()
+        }
+        .onChange(of: engine.maxFisheyePerSide) { _, _ in
+            portraitScrubSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            leftOrbitPage = 0
+            rightOrbitPage = 0
+            collapseOverflow()
+        }
+        .onChange(of: engine.includeNames) { _, _ in
+            portraitScrubSide = nil
+            portraitScrubSigned = nil
+            trackpadStartSigned = nil
+            leftOrbitPage = 0
+            rightOrbitPage = 0
+            collapseOverflow()
+        }
+        .onDisappear {
+            if engine.isFisheyeChromeHidden {
+                engine.isFisheyeChromeHidden = false
+            }
         }
     }
 
     @ViewBuilder
     private func portraitControlsBar(w: CGFloat, isPadPortrait: Bool, aspectRatio: Float) -> some View {
+        let countPresets: [Int] = {
+            var base = [6, 7, 10, 12, 16, 24]
+            if !base.contains(engine.maxFisheyePerSide) {
+                base.append(engine.maxFisheyePerSide)
+                base.sort()
+            }
+            return base
+        }()
+
         DJGlassContainer(spacing: 8) {
-            HStack(spacing: isPadPortrait ? 10 : 6) {
-                Picker("Graph Mode", selection: $engine.fisheyeMode) {
-                    Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
-                    Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
-                    Text("Components").tag(DJ_EDGE_COMPONENTS)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityLabel("Graph Mode")
-                .onChange(of: engine.fisheyeMode) { _, _ in
-                    portraitScrubSide = nil
-                    trackpadStartProgress = nil
-                    if let cp = engine.activeKanji?.codepoint {
-                        engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
+            VStack(spacing: isPadPortrait ? 8 : 6) {
+                HStack(spacing: isPadPortrait ? 10 : 6) {
+                    Picker("Graph Mode", selection: $engine.fisheyeMode) {
+                        Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
+                        Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
+                        Text("Components").tag(DJ_EDGE_COMPONENTS)
                     }
-                }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel("Graph Mode")
+                    .onChange(of: engine.fisheyeMode) { _, _ in
+                        portraitScrubSide = nil
+                        portraitScrubSigned = nil
+                        trackpadStartSigned = nil
+                        if let cp = engine.activeKanji?.codepoint {
+                            engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
+                        }
+                    }
 
-                if let kanji = engine.activeKanji {
-                    BookmarkDeckControl(
-                        engine: engine,
-                        studyStore: engine.studyStore,
-                        item: engine.studyItem(for: kanji),
-                        compact: true
-                    )
-                }
+                    if let kanji = engine.activeKanji {
+                        BookmarkDeckControl(
+                            engine: engine,
+                            studyStore: engine.studyStore,
+                            item: engine.studyItem(for: kanji),
+                            compact: true
+                        )
+                    }
 
-                Menu {
-                    Section("Landscape Graph Options") {
-                        ForEach([6, 10, 12, 16, 24], id: \.self) { count in
-                            Button {
-                                engine.maxFisheyePerSide = count
-                                if let cp = engine.activeKanji?.codepoint {
-                                    engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
+                    Menu {
+                        Section("Portrait Layout") {
+                            ForEach(FisheyePortraitLayout.allCases) { layout in
+                                Button {
+                                    djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
+                                        engine.fisheyePortraitLayout = layout
+                                    }
+                                } label: {
+                                    Label(
+                                        layout.label,
+                                        systemImage: engine.fisheyePortraitLayout == layout ? "checkmark" : layout.symbolName
+                                    )
                                 }
+                            }
+                        }
+
+                        Section("Graph Options") {
+                            ForEach(countPresets, id: \.self) { count in
+                                Button {
+                                    setFisheyeMaxPerSide(count, aspectRatio: aspectRatio)
+                                } label: {
+                                    Label(
+                                        "Top \(count) per side",
+                                        systemImage: engine.maxFisheyePerSide == count ? "checkmark" : "circle"
+                                    )
+                                }
+                            }
+
+                            Button {
+                                engine.showFisheyePercentages.toggle()
+                            } label: {
+                                Label(
+                                    "% Share Labels",
+                                    systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
+                                )
+                            }
+                        }
+
+                        Section("Overflow Behavior") {
+                            ForEach(FisheyeOverflowBehavior.allCases) { behavior in
+                                Button {
+                                    engine.fisheyeOverflowBehavior = behavior
+                                } label: {
+                                    Label(
+                                        behavior.label,
+                                        systemImage: engine.fisheyeOverflowBehavior == behavior ? "checkmark" : behavior.symbolName
+                                    )
+                                }
+                            }
+                        }
+
+                        Section("Kanji Tier Colors") {
+                            Label("Core (Rank ≤ 2,500)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
+                            Label("Jōyō (Rank ≤ 12,000)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.20, green: 0.83, blue: 0.60))
+                            Label("Literary (Rank > 12,000)", systemImage: "circle.fill")
+                                .tint(Color(red: 0.98, green: 0.75, blue: 0.14))
+                            Label("Kyūjitai / Legacy", systemImage: "circle.fill")
+                                .tint(Color(red: 0.65, green: 0.55, blue: 0.98))
+                        }
+                    } label: {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 30, height: 28)
+                            .djGlassCapsule(interactive: true)
+                    }
+                    .djBorderlessMenu()
+                    .fixedSize()
+                    .djAccessibleControl(label: "Fisheye options and legend")
+                }
+
+                // Quick-access chips: Portrait Layout, Top N per side, Overflow Behavior, % Share
+                WrappingHStack(alignment: .center, horizontalSpacing: isPadPortrait ? 8 : 5, verticalSpacing: 5) {
+                    Menu {
+                        ForEach(FisheyePortraitLayout.allCases) { layout in
+                            Button {
+                                djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    engine.fisheyePortraitLayout = layout
+                                }
+                            } label: {
+                                Label(
+                                    layout.label,
+                                    systemImage: engine.fisheyePortraitLayout == layout ? "checkmark" : layout.symbolName
+                                )
+                            }
+                        }
+                    } label: {
+                        Label(engine.fisheyePortraitLayout.shortLabel, systemImage: engine.fisheyePortraitLayout.symbolName)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .djGlassCapsule(interactive: true)
+                    }
+                    .djBorderlessMenu()
+                    .fixedSize()
+                    .djAccessibleControl(label: "Portrait layout", value: engine.fisheyePortraitLayout.label)
+
+                    Menu {
+                        ForEach(countPresets, id: \.self) { count in
+                            Button {
+                                setFisheyeMaxPerSide(count, aspectRatio: aspectRatio)
                             } label: {
                                 Label(
                                     "Top \(count) per side",
@@ -2939,203 +3548,440 @@ struct FisheyeGraphView: View {
                                 )
                             }
                         }
+                    } label: {
+                        Label("Top \(engine.maxFisheyePerSide)/side", systemImage: "slider.horizontal.3")
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .djGlassCapsule(interactive: true)
+                    }
+                    .djBorderlessMenu()
+                    .fixedSize()
+                    .djAccessibleControl(label: "Top matches per side", value: "\(engine.maxFisheyePerSide)")
 
-                        Button {
-                            engine.showFisheyePercentages.toggle()
-                        } label: {
-                            Label(
-                                "% Share Labels (Landscape)",
-                                systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
-                            )
+                    Menu {
+                        ForEach(FisheyeOverflowBehavior.allCases) { behavior in
+                            Button {
+                                engine.fisheyeOverflowBehavior = behavior
+                            } label: {
+                                Label(
+                                    behavior.label,
+                                    systemImage: engine.fisheyeOverflowBehavior == behavior ? "checkmark" : behavior.symbolName
+                                )
+                            }
                         }
+                    } label: {
+                        Label(engine.fisheyeOverflowBehavior.shortLabel, systemImage: engine.fisheyeOverflowBehavior.symbolName)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .djGlassCapsule(interactive: true)
                     }
+                    .djBorderlessMenu()
+                    .fixedSize()
+                    .djAccessibleControl(label: "Overflow style", value: engine.fisheyeOverflowBehavior.label)
 
-                    Section("Kanji Tier Colors") {
-                        Label("Core (Rank ≤ 2,500)", systemImage: "circle.fill")
-                            .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
-                        Label("Jōyō (Rank ≤ 12,000)", systemImage: "circle.fill")
-                            .tint(Color(red: 0.20, green: 0.83, blue: 0.60))
-                        Label("Literary (Rank > 12,000)", systemImage: "circle.fill")
-                            .tint(Color(red: 0.98, green: 0.75, blue: 0.14))
-                        Label("Kyūjitai / Legacy", systemImage: "circle.fill")
-                            .tint(Color(red: 0.65, green: 0.55, blue: 0.98))
+                    Button {
+                        engine.showFisheyePercentages.toggle()
+                    } label: {
+                        Label("% Share", systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent")
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .djGlassCapsule(
+                                interactive: true,
+                                tint: engine.showFisheyePercentages ? Color.accentColor : nil
+                            )
                     }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 30, height: 28)
-                        .djGlassCapsule(interactive: true)
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .djAccessibleControl(
+                        label: "Show Percentage Share",
+                        value: engine.showFisheyePercentages ? "On" : "Off",
+                        selected: engine.showFisheyePercentages
+                    )
                 }
-                .djBorderlessMenu()
-                .fixedSize()
-                .djAccessibleControl(label: "Fisheye options and legend")
             }
         }
     }
 
-    private func computePortraitRail(
+    private func computePortraitArcLayout(
         side: UInt8,
+        layoutMode: FisheyePortraitLayout,
         w: CGFloat,
-        railTop: CGFloat,
-        railBottom: CGFloat,
-        centerX: CGFloat,
+        topSafeY: CGFloat,
+        bottomSafeY: CGFloat,
+        cx: CGFloat,
+        cy: CGFloat,
         centerDiameter: CGFloat,
-        isPadPortrait: Bool
-    ) -> PortraitRailLayoutResult {
-        let maxRailItems = 28
-        let allNodes = (engine.fisheyeNodes + engine.overflowPreviewNodes).filter { $0.side == side }
-        let visibleNodes = Array(allNodes.prefix(maxRailItems))
-        let overflowCount = max(0, allNodes.count - visibleNodes.count)
-        let count = visibleNodes.count
+        isPadPortrait: Bool,
+        focusPoint: CGPoint?,
+        nodesOverride: [FisheyeNode]? = nil
+    ) -> PortraitArcLayoutResult {
+        let allNodes = allSideNodes(side: side)
+        let pageSize = max(1, engine.maxFisheyePerSide)
+        let totalPages = max(1, Int(ceil(Double(allNodes.count) / Double(pageSize))))
+        let currentPage = min(max(0, side == 0 ? leftOrbitPage : rightOrbitPage), totalPages - 1)
+        let visibleNodes = nodesOverride ?? Array(allNodes.prefix(pageSize))
 
+        let baseVisibleCount = engine.fisheyeNodes.filter { $0.side == side }.count
+        let serverOverflow = (side == 0) ? engine.leftOverflowCount : engine.rightOverflowCount
+        let totalAvailable = max(allNodes.count, baseVisibleCount + serverOverflow)
+        let overflowCount = (nodesOverride == nil) ? max(0, totalAvailable - visibleNodes.count) : 0
+
+        let count = visibleNodes.count
         guard count > 0 else {
-            return PortraitRailLayoutResult(
+            return PortraitArcLayoutResult(
                 placed: [],
                 visibleNodes: [],
                 allNodes: allNodes,
-                overflowCount: 0,
-                focusIndex: nil
+                overflowCount: overflowCount,
+                totalPages: totalPages,
+                currentPage: currentPage
             )
         }
 
-        let focusIdx: CGFloat? = {
+        let scrubFocusIdx: CGFloat? = {
             if portraitScrubSide == side {
                 return portraitScrubProgress * CGFloat(max(0, count - 1))
             }
-            if portraitScrubSide == nil, let sel = activeInspectorNode, sel.side == side {
-                return visibleNodes.firstIndex(where: { $0.id == sel.id }).map(CGFloat.init)
+            return nil
+        }()
+        let selectedIdx: Int? = {
+            if let sel = activeInspectorNode, sel.side == side {
+                return visibleNodes.firstIndex(where: { $0.id == sel.id })
             }
             return nil
         }()
 
-        let railMarginX: CGFloat = isPadPortrait ? 68 : 40
-        let restX: CGFloat = side == 0 ? railMarginX : (w - railMarginX)
-        let clearanceFromCenter = max(12, (centerX - centerDiameter * 0.5) - railMarginX)
+        // Bubble sizing adapts smoothly as Top N per side scales from 4 to 24
+        let minRestBubble: CGFloat
+        let maxRestBubble: CGFloat
+        let focusedBubble: CGFloat
+        if count <= 8 {
+            minRestBubble = isPadPortrait ? 38 : 30
+            maxRestBubble = isPadPortrait ? 58 : 48
+            focusedBubble = isPadPortrait ? 68 : 56
+        } else if count <= 14 {
+            minRestBubble = isPadPortrait ? 33 : 26
+            maxRestBubble = isPadPortrait ? 50 : 41
+            focusedBubble = isPadPortrait ? 62 : 52
+        } else {
+            minRestBubble = isPadPortrait ? 28 : 22
+            maxRestBubble = isPadPortrait ? 44 : 35
+            focusedBubble = isPadPortrait ? 54 : 46
+        }
 
-        let minRestBubble: CGFloat = isPadPortrait ? 28 : 22
-        let maxRestBubble: CGFloat = isPadPortrait ? 58 : 48
-        let focusedBubble: CGFloat = isPadPortrait ? 66 : 56
-        let maxSwellPush: CGFloat = isPadPortrait
-            ? min(115, clearanceFromCenter * 0.45)
-            : min(46, max(16, clearanceFromCenter - focusedBubble * 0.5 - 12))
+        let ringCounts: [Int]
+        if layoutMode == .hemispheres {
+            if count <= 6 {
+                ringCounts = [count]
+            } else if count <= 14 {
+                let inner = min(5, max(3, Int((Double(count) * 0.40).rounded())))
+                ringCounts = [inner, count - inner]
+            } else {
+                let inner = 5
+                let mid = min(9, max(6, Int((Double(count - inner) * 0.44).rounded())))
+                ringCounts = [inner, mid, count - inner - mid]
+            }
+        } else {
+            if count <= 5 {
+                ringCounts = [count]
+            } else if count <= 14 {
+                let inner = min(5, max(3, Int((Double(count) * 0.38).rounded())))
+                ringCounts = [inner, count - inner]
+            } else {
+                let inner = 4
+                let mid = min(8, max(6, Int((Double(count - inner) * 0.42).rounded())))
+                ringCounts = [inner, mid, count - inner - mid]
+            }
+        }
 
-        let lensRadius: CGFloat = 3.1
+        var ringAssignment: [(ring: Int, idxInRing: Int, ringLen: Int)] = []
+        ringAssignment.reserveCapacity(count)
+        for (rIdx, rLen) in ringCounts.enumerated() {
+            for k in 0..<rLen {
+                ringAssignment.append((rIdx, k, rLen))
+            }
+        }
+
         let maxShare = CGFloat(visibleNodes.map(\.sharePct).max() ?? 0)
+        var rawPositions: [CGPoint] = []
+        var restBubbles: [CGFloat] = []
+        var prevalenceWeights: [CGFloat] = []
+        rawPositions.reserveCapacity(count)
+        restBubbles.reserveCapacity(count)
+        prevalenceWeights.reserveCapacity(count)
 
-        var slotHeights: [CGFloat] = []
-        var bubbleDiameters: [CGFloat] = []
-        var glyphSizes: [CGFloat] = []
-        var xOffsets: [CGFloat] = []
-        var opacities: [Double] = []
-        var emphasizedFlags: [Bool] = []
+        let minCenterClear = centerDiameter * 0.5 + maxRestBubble * 0.5 + (isPadPortrait ? 18 : 13)
 
-        slotHeights.reserveCapacity(count)
-        bubbleDiameters.reserveCapacity(count)
-        glyphSizes.reserveCapacity(count)
-        xOffsets.reserveCapacity(count)
-        opacities.reserveCapacity(count)
-        emphasizedFlags.reserveCapacity(count)
+        if layoutMode == .hemispheres {
+            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 34 : 24))
+            let availAbove = max(84, cy - topSafeY - (isPadPortrait ? 18 : 14))
+            let availBelow = max(84, bottomSafeY - cy - (isPadPortrait ? 18 : 14))
+            let maxVert = (side == 0) ? availAbove : availBelow
 
-        var nearestFocusInt: Int? = nil
-        if let f = focusIdx {
-            nearestFocusInt = max(0, min(count - 1, Int(f.rounded())))
+            let radiiX: [CGFloat]
+            let radiiY: [CGFloat]
+            let padDegs: [CGFloat]
+            if ringCounts.count == 1 {
+                radiiX = [min(maxHoriz, max(minCenterClear + 18, maxHoriz * 0.80))]
+                radiiY = [min(maxVert, max(minCenterClear + 14, maxVert * 0.64))]
+                padDegs = [count <= 3 ? 42.0 : 26.0]
+            } else if ringCounts.count == 2 {
+                let rx0 = max(minCenterClear + 8, maxHoriz * 0.58)
+                let ry0 = max(minCenterClear + 6, maxVert * 0.45)
+                let rx1 = min(maxHoriz, max(rx0 + 38, maxHoriz * 0.94))
+                let ry1 = min(maxVert, max(ry0 + 40, maxVert * 0.89))
+                radiiX = [rx0, rx1]
+                radiiY = [ry0, ry1]
+                padDegs = [26.0, 15.0]
+            } else {
+                let rx0 = max(minCenterClear + 6, maxHoriz * 0.48)
+                let ry0 = max(minCenterClear + 4, maxVert * 0.35)
+                let rx1 = min(maxHoriz * 0.82, max(rx0 + 34, maxHoriz * 0.74))
+                let ry1 = min(maxVert * 0.70, max(ry0 + 36, maxVert * 0.63))
+                let rx2 = min(maxHoriz, max(rx1 + 32, maxHoriz * 0.96))
+                let ry2 = min(maxVert, max(ry1 + 36, maxVert * 0.93))
+                radiiX = [rx0, rx1, rx2]
+                radiiY = [ry0, ry1, ry2]
+                padDegs = [28.0, 18.0, 12.0]
+            }
+
+            let yDir: CGFloat = (side == 0) ? -1.0 : 1.0
+            for i in 0..<count {
+                let info = ringAssignment[i]
+                let padRad = padDegs[info.ring] * (.pi / 180.0)
+                let frac: CGFloat = info.ringLen <= 1 ? 0.5 : CGFloat(info.idxInRing) / CGFloat(info.ringLen - 1)
+                let theta = (.pi - padRad) - frac * (.pi - 2.0 * padRad)
+                let px = cx + cos(theta) * radiiX[info.ring]
+                let py = cy + yDir * sin(theta) * radiiY[info.ring]
+                rawPositions.append(CGPoint(x: px, y: py))
+            }
+        } else {
+            let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
+            let maxHoriz = max(84, w * 0.5 - (isPadPortrait ? 32 : 22))
+            let maxVert = max(92, min(cy - topSafeY, bottomSafeY - cy) - (isPadPortrait ? 16 : 12))
+
+            let radiiX: [CGFloat]
+            let radiiY: [CGFloat]
+            let spanDegs: [CGFloat]
+            if ringCounts.count == 1 {
+                radiiX = [min(maxHoriz * 0.92, max(minCenterClear + 22, maxHoriz * 0.78))]
+                radiiY = [maxVert * 0.80]
+                spanDegs = [count <= 3 ? 48.0 : 66.0]
+            } else if ringCounts.count == 2 {
+                let rx0 = max(minCenterClear + 6, maxHoriz * 0.55)
+                let ry0 = max(minCenterClear + 14, maxVert * 0.58)
+                let rx1 = min(maxHoriz, max(rx0 + 34, maxHoriz * 0.94))
+                let ry1 = maxVert * 0.93
+                radiiX = [rx0, rx1]
+                radiiY = [ry0, ry1]
+                spanDegs = [58.0, 76.0]
+            } else {
+                let rx0 = max(minCenterClear + 4, maxHoriz * 0.46)
+                let ry0 = maxVert * 0.48
+                let rx1 = min(maxHoriz * 0.78, max(rx0 + 30, maxHoriz * 0.72))
+                let ry1 = maxVert * 0.74
+                let rx2 = min(maxHoriz, max(rx1 + 30, maxHoriz * 0.96))
+                let ry2 = maxVert * 0.96
+                radiiX = [rx0, rx1, rx2]
+                radiiY = [ry0, ry1, ry2]
+                spanDegs = [56.0, 72.0, 82.0]
+            }
+
+            for i in 0..<count {
+                let info = ringAssignment[i]
+                let spanRad = spanDegs[info.ring] * (.pi / 180.0)
+                let frac: CGFloat = info.ringLen <= 1 ? 0.5 : CGFloat(info.idxInRing) / CGFloat(info.ringLen - 1)
+                let theta = (frac - 0.5) * 2.0 * spanRad
+                let px = cx + dirX * cos(theta) * radiiX[info.ring]
+                let py = cy + sin(theta) * radiiY[info.ring]
+                rawPositions.append(CGPoint(x: px, y: py))
+            }
         }
 
         for i in 0..<count {
-            let prevalenceWeight: CGFloat = {
+            let weight: CGFloat = {
                 if maxShare > 0.01 {
                     let normalized = max(0, min(1, CGFloat(visibleNodes[i].sharePct) / maxShare))
                     return pow(normalized, 0.52)
                 }
-                return max(0.15, 1.0 - CGFloat(i) * 0.10)
+                return max(0.15, 1.0 - CGFloat(i) * 0.08)
             }()
-            let restBubble = minRestBubble + (maxRestBubble - minRestBubble) * prevalenceWeight
-
-            let bubbleDiameter: CGFloat
-            let xPush: CGFloat
-            let baseOpacity: Double
-            let isEmphasized: Bool
-
-            if let f = focusIdx {
-                let d = abs(CGFloat(i) - f)
-                let lens = d < lensRadius ? pow(cos((d / lensRadius) * (.pi * 0.5)), 2) : 0
-                let dampedRest = restBubble * (0.82 + 0.18 * lens)
-                bubbleDiameter = dampedRest + (focusedBubble - dampedRest) * lens
-                xPush = pow(lens, 1.15) * maxSwellPush
-                baseOpacity = (i == nearestFocusInt) ? 1.0 : (0.50 + 0.46 * Double(lens))
-                isEmphasized = lens > 0.35
-            } else {
-                bubbleDiameter = restBubble
-                xPush = prevalenceWeight * (isPadPortrait ? 14 : 6)
-                baseOpacity = 0.56 + 0.42 * Double(prevalenceWeight)
-                isEmphasized = prevalenceWeight >= 0.45 || i < 3
-            }
-
-            let slotGap: CGFloat = isPadPortrait ? 6 : 4
-            slotHeights.append(bubbleDiameter + slotGap)
-            bubbleDiameters.append(bubbleDiameter)
-            glyphSizes.append(bubbleDiameter * 0.50)
-            xOffsets.append(side == 0 ? xPush : -xPush)
-            opacities.append(baseOpacity)
-            emphasizedFlags.append(isEmphasized)
+            prevalenceWeights.append(weight)
+            restBubbles.append(minRestBubble + (maxRestBubble - minRestBubble) * weight)
         }
 
-        let totalH = slotHeights.reduce(0, +)
-        let railHeight = max(1, railBottom - railTop)
-        let scrollOffset: CGFloat = {
-            guard totalH > railHeight else { return 0 }
-            let overflow = totalH - railHeight
-            let u: CGFloat = {
-                if let f = focusIdx, count > 1 {
-                    return max(0, min(1, f / CGFloat(count - 1)))
-                }
-                return 0
-            }()
-            return overflow * u
+        // Determine active lens center (either 2D finger drag or horizontal scrubber index)
+        let lensCenterPos: CGPoint? = {
+            if let fp = focusPoint {
+                return fp
+            }
+            if let sIdx = scrubFocusIdx {
+                let lo = max(0, min(count - 1, Int(floor(sIdx))))
+                let hi = max(0, min(count - 1, Int(ceil(sIdx))))
+                let frac = sIdx - CGFloat(lo)
+                let p0 = rawPositions[lo]
+                let p1 = rawPositions[hi]
+                return CGPoint(x: p0.x + (p1.x - p0.x) * frac, y: p0.y + (p1.y - p0.y) * frac)
+            }
+            return nil
         }()
 
-        let startY: CGFloat = totalH <= railHeight
-            ? railTop + (railHeight - totalH) * 0.36
-            : railTop - scrollOffset
+        let nearestScrubInt: Int? = scrubFocusIdx.map { max(0, min(count - 1, Int($0.rounded()))) }
 
-        var placed: [PortraitRailPlacedItem] = []
-        placed.reserveCapacity(count)
-
-        var cursorY = startY
-        for i in 0..<count {
-            let slotH = slotHeights[i]
-            let yPos = cursorY + slotH * 0.5
-            cursorY += slotH
-
-            let edgeFade: Double = {
-                let topDist = yPos - railTop
-                let botDist = railBottom - yPos
-                let minEdge = min(topDist, botDist)
-                if minEdge >= 16 { return 1.0 }
-                if minEdge <= -10 { return 0.0 }
-                return Double((minEdge + 10) / 26.0)
-            }()
-
-            guard edgeFade > 0.02 else { continue }
-
-            placed.append(PortraitRailPlacedItem(
-                node: visibleNodes[i],
-                index: i,
-                pos: CGPoint(x: restX + xOffsets[i], y: yPos),
-                bubbleDiameter: bubbleDiameters[i],
-                fontSize: glyphSizes[i],
-                opacity: opacities[i] * edgeFade,
-                isFocused: i == nearestFocusInt,
-                isEmphasized: emphasizedFlags[i]
-            ))
+        struct WorkingBubble {
+            var pos: CGPoint
+            var diameter: CGFloat
+            var opacity: Double
+            var isFocused: Bool
+            var isEmphasized: Bool
         }
 
-        return PortraitRailLayoutResult(
+        var working: [WorkingBubble] = []
+        working.reserveCapacity(count)
+
+        let lensRadius: CGFloat = isPadPortrait ? 136.0 : 108.0
+
+        for i in 0..<count {
+            let restD = restBubbles[i]
+            let weight = prevalenceWeights[i]
+            var pos = rawPositions[i]
+            var diam = restD
+            var op = 0.66 + 0.34 * Double(weight)
+            var isFocused = false
+            var isEmphasized = (weight >= 0.45 || i < 3)
+
+            if let lc = lensCenterPos {
+                let dx = pos.x - lc.x
+                let dy = pos.y - lc.y
+                let dist = hypot(dx, dy)
+                if dist < lensRadius {
+                    let u = dist / lensRadius
+                    let falloff = cos(u * (.pi * 0.5))
+                    let lens = falloff * falloff
+                    let dampedRest = restD * (0.86 + 0.14 * lens)
+                    diam = dampedRest + (focusedBubble - dampedRest) * lens
+                    let push = (isPadPortrait ? 14.0 : 10.0) * sin(u * .pi) * falloff
+                    if dist > 0.5 {
+                        pos.x += (dx / dist) * push
+                        pos.y += (dy / dist) * push
+                    }
+                    op = min(1.0, 0.72 + 0.28 * Double(lens))
+                    isFocused = (nearestScrubInt == i) || (selectedIdx == i && focusPoint == nil)
+                    isEmphasized = lens > 0.32 || isFocused
+                } else {
+                    let farT = min(1.0, (dist - lensRadius) / 160.0)
+                    diam = max(minRestBubble * 0.88, restD * (1.0 - 0.12 * farT))
+                    op = max(0.45, op * (1.0 - 0.28 * Double(farT)))
+                }
+            } else if selectedIdx == i {
+                diam = max(restD * 1.15, min(focusedBubble, restD + 10))
+                op = 1.0
+                isFocused = true
+                isEmphasized = true
+            }
+
+            working.append(WorkingBubble(pos: pos, diameter: diam, opacity: op, isFocused: isFocused, isEmphasized: isEmphasized))
+        }
+
+        // Iterative collision separation + center clearance + safe canvas bounds
+        let minMarginX: CGFloat = isPadPortrait ? 20 : 12
+        let minMarginYTop: CGFloat = topSafeY + 6
+        let maxMarginYBot: CGFloat = bottomSafeY - 6
+        let sepPad: CGFloat = isPadPortrait ? 6.0 : 4.0
+
+        for _ in 0..<4 {
+            if count > 1 {
+                for i in 0..<(count - 1) {
+                    for j in (i + 1)..<count {
+                        let dx = working[j].pos.x - working[i].pos.x
+                        let dy = working[j].pos.y - working[i].pos.y
+                        let dist = hypot(dx, dy)
+                        let req = (working[i].diameter + working[j].diameter) * 0.5 + sepPad
+                        if dist < req {
+                            let nx: CGFloat
+                            let ny: CGFloat
+                            if dist > 0.5 {
+                                nx = dx / dist
+                                ny = dy / dist
+                            } else {
+                                nx = (i % 2 == 0) ? -1.0 : 1.0
+                                ny = 0
+                            }
+                            let push = (req - dist) * 0.52
+                            working[i].pos.x -= nx * push
+                            working[i].pos.y -= ny * push
+                            working[j].pos.x += nx * push
+                            working[j].pos.y += ny * push
+                        }
+                    }
+                }
+            }
+
+            for i in 0..<count {
+                let r = working[i].diameter * 0.5
+                let minCenterDist = centerDiameter * 0.5 + r + 8.0
+                let cdx = working[i].pos.x - cx
+                let cdy = working[i].pos.y - cy
+                let cdist = hypot(cdx, cdy)
+                if cdist < minCenterDist {
+                    if cdist > 0.5 {
+                        working[i].pos.x = cx + (cdx / cdist) * minCenterDist
+                        working[i].pos.y = cy + (cdy / cdist) * minCenterDist
+                    } else if layoutMode == .hemispheres {
+                        working[i].pos.y = cy + (side == 0 ? -minCenterDist : minCenterDist)
+                    } else {
+                        working[i].pos.x = cx + (side == 0 ? -minCenterDist : minCenterDist)
+                    }
+                }
+
+                if layoutMode == .hemispheres {
+                    if side == 0 {
+                        working[i].pos.y = min(working[i].pos.y, cy - r - 6)
+                    } else {
+                        working[i].pos.y = max(working[i].pos.y, cy + r + 6)
+                    }
+                } else {
+                    if side == 0 {
+                        working[i].pos.x = min(working[i].pos.x, cx - r - 6)
+                    } else {
+                        working[i].pos.x = max(working[i].pos.x, cx + r + 6)
+                    }
+                }
+
+                working[i].pos.x = min(w - minMarginX - r, max(minMarginX + r, working[i].pos.x))
+                working[i].pos.y = min(maxMarginYBot - r, max(minMarginYTop + r, working[i].pos.y))
+            }
+        }
+
+        let placed = (0..<count).map { i in
+            let d = working[i].diameter
+            let showPct = engine.showFisheyePercentages && d >= 28
+            let fontSize = d * (showPct ? 0.42 : 0.48)
+            return PortraitArcPlacedItem(
+                node: visibleNodes[i],
+                index: i,
+                pos: working[i].pos,
+                bubbleDiameter: d,
+                fontSize: fontSize,
+                opacity: working[i].opacity,
+                isFocused: working[i].isFocused,
+                isEmphasized: working[i].isEmphasized
+            )
+        }
+
+        return PortraitArcLayoutResult(
             placed: placed,
             visibleNodes: visibleNodes,
             allNodes: allNodes,
             overflowCount: overflowCount,
-            focusIndex: focusIdx
+            totalPages: totalPages,
+            currentPage: currentPage
         )
     }
 
@@ -3151,13 +3997,36 @@ struct FisheyeGraphView: View {
     ) -> some View {
         let isCompactButtons = w < 520
 
+        let activeSideForLabel = portraitScrubSide ?? activeInspectorNode?.side
+        let currentSigned: CGFloat? = {
+            if let s = portraitScrubSigned {
+                return s
+            }
+            if let sel = activeInspectorNode {
+                if sel.side == 0 {
+                    if let idx = leftNodes.firstIndex(where: { $0.id == sel.id }), leftNodes.count > 1 {
+                        let u = CGFloat(idx) / CGFloat(leftNodes.count - 1)
+                        return -max(0.05, u)
+                    }
+                    return -0.35
+                } else {
+                    if let idx = rightNodes.firstIndex(where: { $0.id == sel.id }), rightNodes.count > 1 {
+                        let u = CGFloat(idx) / CGFloat(rightNodes.count - 1)
+                        return max(0.05, u)
+                    }
+                    return 0.35
+                }
+            }
+            return nil
+        }()
+
         GlassCard(cornerRadius: 20) {
             GeometryReader { cardGeo in
                 let cardW = max(1, cardGeo.size.width)
                 let cardH = max(1, cardGeo.size.height)
 
                 VStack(alignment: .leading, spacing: isPadPortrait ? 8 : 6) {
-                    // Subtle Graffiti-area Trackpad indicator groove across the top of the card
+                    // Horizontal scrubber bar across top of card: ← PREFIX | SUFFIX →
                     HStack(spacing: 6) {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.left")
@@ -3165,7 +4034,7 @@ struct FisheyeGraphView: View {
                             Text("PREFIX")
                                 .font(.system(size: 9.5, weight: .bold, design: .rounded))
                         }
-                        .foregroundStyle(portraitScrubSide == 0 ? Color.accentColor : Color.secondary.opacity(0.75))
+                        .foregroundStyle(activeSideForLabel == 0 ? Color.accentColor : Color.secondary.opacity(0.75))
 
                         GeometryReader { trackGeo in
                             let tw = trackGeo.size.width
@@ -3173,37 +4042,31 @@ struct FisheyeGraphView: View {
                             ZStack(alignment: .leading) {
                                 Capsule()
                                     .fill(Color.primary.opacity(0.09))
-                                    .frame(height: 4)
+                                    .frame(height: 5)
 
                                 Rectangle()
-                                    .fill(Color.primary.opacity(0.22))
-                                    .frame(width: 1, height: 8)
-                                    .offset(x: halfW)
+                                    .fill(Color.primary.opacity(0.24))
+                                    .frame(width: 1.5, height: 10)
+                                    .offset(x: max(0, halfW - 0.75))
 
-                                if let side = portraitScrubSide ?? activeInspectorNode?.side {
-                                    let nodesForSide = side == 0 ? leftNodes : rightNodes
-                                    let u: CGFloat = {
-                                        if portraitScrubSide == side {
-                                            return portraitScrubProgress
-                                        }
-                                        if let sel = activeInspectorNode,
-                                           let idx = nodesForSide.firstIndex(where: { $0.id == sel.id }),
-                                           nodesForSide.count > 1 {
-                                            return CGFloat(idx) / CGFloat(nodesForSide.count - 1)
-                                        }
-                                        return 0.0
-                                    }()
-                                    let sideStart = side == 0 ? 0.0 : halfW
-                                    let knobX = sideStart + max(0, halfW - 22) * u
+                                if let s = currentSigned {
+                                    let clampedS = min(1.0, max(-1.0, s))
+                                    let norm = (clampedS + 1.0) * 0.5
+                                    let knobX = max(0, tw - 24) * norm
                                     Capsule()
                                         .fill(activeInspectorNode?.tierColor ?? Color.accentColor)
-                                        .frame(width: 22, height: 5)
+                                        .frame(width: 24, height: 6)
                                         .offset(x: knobX)
+                                } else {
+                                    Circle()
+                                        .fill(Color.secondary.opacity(0.45))
+                                        .frame(width: 6, height: 6)
+                                        .offset(x: max(0, halfW - 3))
                                 }
                             }
                             .frame(maxHeight: .infinity, alignment: .center)
                         }
-                        .frame(height: 10)
+                        .frame(height: 12)
 
                         HStack(spacing: 4) {
                             Text("SUFFIX")
@@ -3211,9 +4074,9 @@ struct FisheyeGraphView: View {
                             Image(systemName: "arrow.right")
                                 .font(.system(size: 9, weight: .bold))
                         }
-                        .foregroundStyle(portraitScrubSide == 1 ? Color.accentColor : Color.secondary.opacity(0.75))
+                        .foregroundStyle(activeSideForLabel == 1 ? Color.accentColor : Color.secondary.opacity(0.75))
                     }
-                    .frame(height: 12)
+                    .frame(height: 14)
 
                     if let active = activeInspectorNode {
                         let speakTarget = active.compoundKana.isEmpty ? active.glyph : active.compoundKana
@@ -3390,44 +4253,46 @@ struct FisheyeGraphView: View {
                     }
                 }
                 .padding(.horizontal, isPadPortrait ? 16 : 13)
-                .padding(.vertical, isPadPortrait ? 12 : 10)
+                .padding(.vertical, isPadPortrait ? 11 : 9)
                 .frame(width: cardW, height: cardH, alignment: .topLeading)
                 .contentShape(Rectangle())
                 .simultaneousGesture(
-                    DragGesture(minimumDistance: 8, coordinateSpace: .local)
+                    DragGesture(minimumDistance: 6, coordinateSpace: .local)
                         .onChanged { value in
-                            let midX = cardW * 0.5
-                            let side: UInt8 = {
-                                if let currentSide = trackpadActiveSide {
-                                    if currentSide == 0 && value.location.x > midX + 8 { return 1 }
-                                    if currentSide == 1 && value.location.x < midX - 8 { return 0 }
-                                    return currentSide
-                                }
-                                return value.location.x < midX ? 0 : 1
-                            }()
+                            guard !leftNodes.isEmpty || !rightNodes.isEmpty else { return }
 
+                            var rawS: CGFloat
+                            if value.startLocation.y <= 34 {
+                                // Direct 1:1 horizontal groove tracking under the finger
+                                let inset: CGFloat = isPadPortrait ? 72 : 66
+                                let trackSpan = max(60, cardW - inset * 2)
+                                let norm = (value.location.x - inset) / trackSpan
+                                rawS = min(1.0, max(-1.0, norm * 2.0 - 1.0))
+                            } else {
+                                if trackpadStartSigned == nil {
+                                    if let cur = currentSigned {
+                                        trackpadStartSigned = cur
+                                    } else {
+                                        let norm = (value.startLocation.x / max(1, cardW)) * 2.0 - 1.0
+                                        trackpadStartSigned = min(1.0, max(-1.0, norm))
+                                    }
+                                }
+                                let baseS = trackpadStartSigned ?? 0
+                                let halfSpan = max(95, min(160, CGFloat(max(4, activeSideNodeCount)) * 10))
+                                rawS = min(1.0, max(-1.0, baseS + value.translation.width / halfSpan))
+                            }
+
+                            if leftNodes.isEmpty { rawS = max(0.0, rawS) }
+                            if rightNodes.isEmpty { rawS = min(-0.001, rawS) }
+
+                            let side: UInt8 = rawS < 0 ? 0 : 1
                             let nodes = (side == 0) ? leftNodes : rightNodes
                             guard !nodes.isEmpty else { return }
 
-                            if trackpadActiveSide != side || trackpadStartProgress == nil {
-                                if let sel = engine.selectedFisheyeNode,
-                                   sel.side == side,
-                                   let idx = nodes.firstIndex(where: { $0.id == sel.id }),
-                                   nodes.count > 1 {
-                                    trackpadStartProgress = CGFloat(idx) / CGFloat(nodes.count - 1)
-                                } else {
-                                    let rawStart = (value.startLocation.y - 14) / max(1, cardH - 28)
-                                    trackpadStartProgress = max(0, min(1, rawStart))
-                                }
-                                trackpadActiveSide = side
-                            }
-
-                            let baseP = trackpadStartProgress ?? 0
-                            let span = max(110, min(200, CGFloat(max(1, activeSideNodeCount)) * 13))
-                            let u = max(0, min(1, baseP + value.translation.height / span))
-
+                            let u = min(1.0, max(0.0, abs(rawS)))
                             portraitScrubSide = side
                             portraitScrubProgress = u
+                            portraitScrubSigned = rawS
 
                             let nearestIdx = max(0, min(nodes.count - 1, Int((u * CGFloat(nodes.count - 1)).rounded())))
                             let node = nodes[nearestIdx]
@@ -3439,9 +4304,9 @@ struct FisheyeGraphView: View {
                         .onEnded { _ in
                             djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
                                 portraitScrubSide = nil
+                                portraitScrubSigned = nil
                             }
-                            trackpadStartProgress = nil
-                            trackpadActiveSide = nil
+                            trackpadStartSigned = nil
                             lastHapticNodeId = nil
                         }
                 )
@@ -3688,13 +4553,14 @@ struct FisheyeGraphView: View {
         pageSize: Int,
         anchor: CGPoint,
         canvasWidth: CGFloat,
-        compact: Bool
+        compact: Bool,
+        customPillX: CGFloat? = nil
     ) -> some View {
         let startItem = page * pageSize + 1
         let endItem = min(totalNodes, (page + 1) * pageSize)
-        let pillX = side == 0
+        let pillX = customPillX ?? (side == 0
             ? max(compact ? 68 : 92, anchor.x + (compact ? 26 : 36))
-            : min(canvasWidth - (compact ? 68 : 92), anchor.x - (compact ? 26 : 36))
+            : min(canvasWidth - (compact ? 68 : 92), anchor.x - (compact ? 26 : 36)))
 
         HStack(spacing: compact ? 6 : 8) {
             Button {
@@ -3770,32 +4636,40 @@ struct FisheyeGraphView: View {
         cx: CGFloat,
         centerDiameter: CGFloat
     ) -> some View {
-        let sectorX: CGFloat = side == 0 ? 8 : min(w - 170, cx + centerDiameter * 0.54)
-        let sectorW: CGFloat = side == 0
-            ? max(170, cx - centerDiameter * 0.54 - 8)
-            : max(170, w - 8 - sectorX)
-        let sectorH: CGFloat = max(180, h - 16)
+        let isNarrowPortrait = (h > w && w < 520)
+        let sectorX: CGFloat = side == 0
+            ? 8
+            : (isNarrowPortrait ? max(8, w - 8 - max(210, w * 0.58)) : min(w - 170, cx + centerDiameter * 0.54))
+        let sectorW: CGFloat = isNarrowPortrait
+            ? max(210, w * 0.58)
+            : (side == 0
+                ? max(170, cx - centerDiameter * 0.54 - 8)
+                : max(170, w - 8 - sectorX))
+        let sectorH: CGFloat = isNarrowPortrait ? max(220, h - 142) : max(180, h - 16)
         let sectorY: CGFloat = 8
 
         let headerH: CGFloat = 42
         let isCompactHeight = h < 500
-        let cellPitch: CGFloat = isCompactHeight ? 45 : 54
+        let cellPitch: CGFloat = isNarrowPortrait ? 42 : (isCompactHeight ? 45 : 54)
         let cols = max(4, min(7, Int(floor((sectorW - 24) / cellPitch))))
-        let rowPitch: CGFloat = isCompactHeight ? 46 : 54
+        let rowPitch: CGFloat = isNarrowPortrait ? 44 : (isCompactHeight ? 46 : 54)
         let totalRows = Int(ceil(Double(nodes.count) / Double(cols)))
         let viewH = max(60, sectorH - headerH - 12)
         let contentH = CGFloat(totalRows) * rowPitch + 16
         let maxPanUp = max(0, contentH - viewH)
         let clampedPanY = min(18, max(-(maxPanUp + 18), sectorPanOffset.height))
-        let baseBubble: CGFloat = isCompactHeight ? 35 : 41
+        let baseBubble: CGFloat = isNarrowPortrait ? 33 : (isCompactHeight ? 35 : 41)
         let sectorCenterX = sectorX + sectorW * 0.5
         let sectorCenterY = sectorY + sectorH * 0.5
 
         let readoutMargin: CGFloat = 14
-        let oppW = max(180, min(330, (side == 0 ? (w - (cx + centerDiameter * 0.48)) : (cx - centerDiameter * 0.48)) - readoutMargin * 2))
-        let oppCenterX = side == 0
-            ? (w - readoutMargin - oppW * 0.5)
-            : (readoutMargin + oppW * 0.5)
+        let oppW = isNarrowPortrait
+            ? max(220, w - 24)
+            : max(180, min(330, (side == 0 ? (w - (cx + centerDiameter * 0.48)) : (cx - centerDiameter * 0.48)) - readoutMargin * 2))
+        let oppCenterX = isNarrowPortrait
+            ? (w * 0.5)
+            : (side == 0 ? (w - readoutMargin - oppW * 0.5) : (readoutMargin + oppW * 0.5))
+        let oppCenterY = isNarrowPortrait ? (h - 62) : (h - (isCompactHeight ? 54 : 66))
 
         ZStack {
             // Bounded curved half-screen fisheye container
@@ -4039,7 +4913,7 @@ struct FisheyeGraphView: View {
 
             // Docked readout card on opposite (dimmed) half
             oppositeHalfReadoutCard(width: oppW, onClose: collapseOverflow)
-                .position(x: oppCenterX, y: h - (isCompactHeight ? 54 : 66))
+                .position(x: oppCenterX, y: oppCenterY)
         }
     }
 
@@ -4154,7 +5028,8 @@ struct FisheyeGraphView: View {
         topClearance: CGFloat,
         compact: Bool
     ) -> some View {
-        let sheetW = min(460, max(230, w * 0.48))
+        let isNarrowPortrait = (h > w && w < 520)
+        let sheetW = isNarrowPortrait ? min(300, max(226, w * 0.58)) : min(460, max(230, w * 0.48))
         let bottomInset: CGFloat = compact ? 8 : 14
         let sheetH = max(200, h - topClearance - bottomInset)
         let query = sheetSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -4481,6 +5356,416 @@ struct FisheyeGraphView: View {
     }
 
     @ViewBuilder
+    private func boundedHemisphereOverlay(
+        side: UInt8,
+        nodes: [FisheyeNode],
+        w: CGFloat,
+        h: CGFloat,
+        centerDiameter: CGFloat
+    ) -> some View {
+        let isPadPortrait = w >= 600
+        let sectorW: CGFloat = max(220, w - 16)
+        let sectorH: CGFloat = max(240, min(h * 0.64, h - 156))
+        let sectorX: CGFloat = w * 0.5
+        let sectorY: CGFloat = side == 0 ? (8 + sectorH * 0.5) : (h - 8 - sectorH * 0.5)
+
+        let headerH: CGFloat = 42
+        let cellPitch: CGFloat = isPadPortrait ? 52 : 44
+        let cols = max(5, min(9, Int(floor((sectorW - 28) / cellPitch))))
+        let rowPitch: CGFloat = isPadPortrait ? 52 : 46
+        let totalRows = Int(ceil(Double(nodes.count) / Double(cols)))
+        let viewH = max(60, sectorH - headerH - 16)
+        let contentH = CGFloat(totalRows) * rowPitch + 20
+        let maxPanUp = max(0, contentH - viewH)
+        let clampedPanY = min(18, max(-(maxPanUp + 18), sectorPanOffset.height))
+        let baseBubble: CGFloat = isPadPortrait ? 40 : 34
+
+        let oppW: CGFloat = min(440, max(240, w - 28))
+        let oppCenterX: CGFloat = w * 0.5
+        let oppCenterY: CGFloat = side == 0 ? (h - 62) : 64
+
+        ZStack {
+            ZStack(alignment: .topLeading) {
+                BoundedHemisphereShape(side: side, cornerRadius: 24)
+                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.regularMaterial))
+
+                ZStack {
+                    ForEach(Array(nodes.enumerated()), id: \.element.id) { idx, node in
+                        let row = idx / cols
+                        let col = idx % cols
+                        let rawY = (side == 0 ? headerH + 8 : 16) + CGFloat(row) * rowPitch + rowPitch * 0.5 + clampedPanY
+
+                        if rawY >= 12 && rawY <= sectorH - 12 {
+                            // Taper width softly along the curved apex side
+                            let curveDepth: CGFloat = side == 0
+                                ? max(0, (rawY - sectorH * 0.42) / max(1, sectorH * 0.58))
+                                : max(0, ((sectorH * 0.58) - rawY) / max(1, sectorH * 0.58))
+                            let curveSpan = max(0.38, 1.0 - 0.56 * curveDepth * curveDepth)
+                            let edgeInset: CGFloat = 24
+                            let availW = max(84, sectorW * curveSpan - edgeInset * 2.0)
+                            let leftEdge = (sectorW - availW) * 0.5
+                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+                            let baseX = leftEdge + colFrac * availW
+
+                            let edgeScale = max(0.76, 1.0 - 0.18 * curveDepth * curveDepth)
+                            let lensScaleAndPos: (CGPoint, CGFloat, Double) = {
+                                let tierBoost: CGFloat = node.commonalityTier == 0 ? 1.08 : (node.commonalityTier == 1 ? 1.0 : 0.92)
+                                guard let fp = sectorFocusPoint else {
+                                    return (CGPoint(x: baseX, y: rawY), edgeScale * tierBoost, max(0.76, 1.0 - 0.16 * Double(curveDepth)))
+                                }
+                                let dx = baseX - fp.x
+                                let dy = rawY - fp.y
+                                let dist = hypot(dx, dy)
+                                let lensR: CGFloat = 116
+                                if dist < lensR {
+                                    let u = dist / lensR
+                                    let falloff = cos(u * .pi * 0.5)
+                                    let dome = falloff * falloff
+                                    let mag = min(1.44, edgeScale * (1.0 + 0.48 * dome)) * tierBoost
+                                    let push = 10.0 * sin(u * .pi) * falloff
+                                    let px = dist > 0.5 ? baseX + (dx / dist) * push : baseX
+                                    let py = dist > 0.5 ? rawY + (dy / dist) * push : rawY
+                                    return (CGPoint(x: px, y: py), mag, 1.0)
+                                } else {
+                                    let farT = min(1.0, (dist - lensR) / 140.0)
+                                    return (CGPoint(x: baseX, y: rawY), max(0.70, edgeScale * (1.0 - 0.12 * farT)) * tierBoost, max(0.64, 0.92 - 0.20 * Double(farT)))
+                                }
+                            }()
+
+                            let pos = lensScaleAndPos.0
+                            let sc = lensScaleAndPos.1
+                            let op = lensScaleAndPos.2
+                            let diam = baseBubble * sc
+                            let isSelected = engine.selectedFisheyeNode?.id == node.id
+                            let isHov = engine.hoveredFisheyeNode?.id == node.id
+                            let active = isSelected || isHov
+
+                            Button {
+                                if isSelected {
+                                    engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                } else {
+                                    djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                        engine.selectedFisheyeNode = node
+                                    }
+                                    triggerPortraitSelectionHaptic(for: node.id)
+                                }
+                            } label: {
+                                VStack(spacing: 0) {
+                                    Text(node.glyph)
+                                        .font(.system(size: max(11, 15.0 * sc), weight: active ? .bold : .semibold))
+                                        .foregroundStyle(.primary)
+                                    if engine.showFisheyePercentages {
+                                        Text(node.shareText)
+                                            .font(.system(size: max(7.5, 8.2 * sc), weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(node.tierColor)
+                                    }
+                                }
+                                .frame(width: diam, height: diam)
+                                .background {
+                                    Circle()
+                                        .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.ultraThinMaterial))
+                                        .overlay(Circle().fill(node.tierColor.opacity(active ? 0.36 : 0.18)))
+                                        .overlay(
+                                            Circle().strokeBorder(
+                                                active ? Color.primary : node.tierColor.opacity(0.85),
+                                                style: tierStrokeStyle(for: node.commonalityTier, highlighted: active)
+                                            )
+                                        )
+                                }
+                                .shadow(color: active ? node.tierColor.opacity(0.55) : Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: active ? 8 : 4)
+                            }
+                            .buttonStyle(.plain)
+                            .opacity(op)
+                            .position(pos)
+                            .zIndex(active ? 20 : Double(sc * 10.0))
+                        }
+                    }
+                }
+                .frame(width: sectorW, height: sectorH)
+                .contentShape(BoundedHemisphereShape(side: side, cornerRadius: 24))
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 2, coordinateSpace: .local)
+                        .onChanged { value in
+                            let newY = min(18, max(-(maxPanUp + 18), sectorDragBaseOffset.height + value.translation.height))
+                            sectorPanOffset = CGSize(width: 0, height: newY)
+                            sectorFocusPoint = value.location
+
+                            var bestNode: FisheyeNode?
+                            var bestDist: CGFloat = .greatestFiniteMagnitude
+                            for (idx, node) in nodes.enumerated() {
+                                let row = idx / cols
+                                let col = idx % cols
+                                let rawY = (side == 0 ? headerH + 8 : 16) + CGFloat(row) * rowPitch + rowPitch * 0.5 + newY
+                                guard rawY >= 12 && rawY <= sectorH - 12 else { continue }
+                                let curveDepth: CGFloat = side == 0
+                                    ? max(0, (rawY - sectorH * 0.42) / max(1, sectorH * 0.58))
+                                    : max(0, ((sectorH * 0.58) - rawY) / max(1, sectorH * 0.58))
+                                let curveSpan = max(0.38, 1.0 - 0.56 * curveDepth * curveDepth)
+                                let edgeInset: CGFloat = 24
+                                let availW = max(84, sectorW * curveSpan - edgeInset * 2.0)
+                                let leftEdge = (sectorW - availW) * 0.5
+                                let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+                                let baseX = leftEdge + colFrac * availW
+                                let d = hypot(baseX - value.location.x, rawY - value.location.y)
+                                if d <= 38 && d < bestDist {
+                                    bestDist = d
+                                    bestNode = node
+                                }
+                            }
+                            if let bestNode, engine.selectedFisheyeNode?.id != bestNode.id {
+                                engine.selectedFisheyeNode = bestNode
+                                triggerPortraitSelectionHaptic(for: bestNode.id)
+                            }
+                        }
+                        .onEnded { _ in
+                            let clamped = min(0, max(-maxPanUp, sectorPanOffset.height))
+                            djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
+                                sectorPanOffset = CGSize(width: 0, height: clamped)
+                                sectorDragBaseOffset = sectorPanOffset
+                                sectorFocusPoint = nil
+                            }
+                            lastHapticNodeId = nil
+                        }
+                )
+
+                // Header bar inside top/bottom hemisphere
+                HStack(spacing: 8) {
+                    Text(side == 0 ? "↑ Prefixes (\(nodes.count))" : "↓ Suffixes (\(nodes.count))")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 4)
+                    Button {
+                        collapseOverflow()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .djAccessibleControl(label: "Close bounded hemisphere")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == 0 ? .top : .bottom)
+            }
+            .frame(width: sectorW, height: sectorH)
+            .clipShape(BoundedHemisphereShape(side: side, cornerRadius: 24))
+            .overlay(
+                BoundedHemisphereShape(side: side, cornerRadius: 24)
+                    .stroke(Color.cyan.opacity(0.45), lineWidth: 1.2)
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.16), radius: 18, x: 0, y: 8)
+            .position(x: sectorX, y: sectorY)
+
+            oppositeHalfReadoutCard(width: oppW, onClose: collapseOverflow)
+                .position(x: oppCenterX, y: oppCenterY)
+        }
+    }
+
+    @ViewBuilder
+    private func dockedHemisphereSheet(
+        side: UInt8,
+        nodes: [FisheyeNode],
+        totalEstimate: Int,
+        w: CGFloat,
+        h: CGFloat,
+        topClearance: CGFloat
+    ) -> some View {
+        let isPadPortrait = w >= 600
+        let sheetW: CGFloat = max(240, w - 16)
+        let sheetH: CGFloat = max(240, (h - topClearance) * 0.56)
+        let query = sheetSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        let filteredNodes: [FisheyeNode] = query.isEmpty ? nodes : nodes.filter { node in
+            node.glyph.lowercased().contains(query)
+            || node.compoundWord.lowercased().contains(query)
+            || node.compoundKana.lowercased().contains(query)
+            || node.compoundGloss.lowercased().contains(query)
+        }
+
+        let tierOrder: [UInt8] = [0, 1, 2, 3]
+        let tiers: [(UInt8, String, Color, [FisheyeNode])] = tierOrder.compactMap { tier in
+            let matches = filteredNodes.filter { $0.commonalityTier == tier }
+            guard !matches.isEmpty else { return nil }
+            return (tier, matches[0].tierLabel, matches[0].tierColor, matches)
+        }
+
+        let tileMin: CGFloat = isPadPortrait ? 46 : 42
+        let columns = [GridItem(.adaptive(minimum: tileMin, maximum: 58), spacing: 6)]
+
+        VStack(spacing: 0) {
+            if side == 0 { Spacer(minLength: 0) }
+
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text(side == 0 ? "Prefixes (\(totalEstimate))" : "Suffixes (\(totalEstimate))")
+                        .font(isPadPortrait ? .headline.weight(.bold) : .subheadline.weight(.bold))
+                        .lineLimit(1)
+                    if totalEstimate > nodes.count {
+                        Text("top \(nodes.count)")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        collapseOverflow()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .djAccessibleControl(label: "Close drawer")
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+
+                ScrollViewReader { proxy in
+                    if !tiers.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    let isActive = sheetSelectedTier == tier
+                                    Button {
+                                        sheetSelectedTier = tier
+                                        withAnimation(.easeInOut(duration: 0.22)) {
+                                            proxy.scrollTo("hemi-tier-\(tier)", anchor: .top)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Circle().fill(color).frame(width: 6, height: 6)
+                                            Text("\(label) (\(groupNodes.count))")
+                                                .font(.caption2.weight(.semibold))
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(color.opacity(isActive ? 0.26 : 0.12)))
+                                        .overlay(Capsule().strokeBorder(color.opacity(isActive ? 0.85 : 0.35), lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                        }
+                        .padding(.bottom, 6)
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Search \(nodes.count) kanji...", text: $sheetSearchQuery)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .autocorrectionDisabled()
+                            #if !os(macOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        if !sheetSearchQuery.isEmpty {
+                            Button {
+                                sheetSearchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.08)))
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
+
+                    Divider().opacity(0.25)
+
+                    ScrollView {
+                        if tiers.isEmpty {
+                            Text("No matching kanji")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 24)
+                        } else {
+                            LazyVStack(alignment: .leading, spacing: 10) {
+                                ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack(spacing: 6) {
+                                            Text(label)
+                                                .font(.caption.weight(.bold))
+                                                .foregroundStyle(color)
+                                            Text("\(groupNodes.count)")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .id("hemi-tier-\(tier)")
+
+                                        LazyVGrid(columns: columns, spacing: 6) {
+                                            ForEach(groupNodes) { node in
+                                                let isSel = engine.selectedFisheyeNode?.id == node.id
+                                                Button {
+                                                    if isSel {
+                                                        engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                                    } else {
+                                                        djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                                            engine.selectedFisheyeNode = node
+                                                        }
+                                                        triggerPortraitSelectionHaptic(for: node.id)
+                                                    }
+                                                } label: {
+                                                    VStack(spacing: 1) {
+                                                        Text(node.glyph)
+                                                            .font(.system(size: isPadPortrait ? 18 : 16, weight: isSel ? .bold : .semibold))
+                                                            .foregroundStyle(.primary)
+                                                        if engine.showFisheyePercentages {
+                                                            Text(node.shareText)
+                                                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                                                .foregroundStyle(node.tierColor)
+                                                                .lineLimit(1)
+                                                        }
+                                                    }
+                                                    .frame(maxWidth: .infinity)
+                                                    .frame(height: isPadPortrait ? 44 : 38)
+                                                    .background(RoundedRectangle(cornerRadius: 8).fill(node.tierColor.opacity(isSel ? 0.34 : 0.14)))
+                                                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isSel ? Color.primary : node.tierColor.opacity(0.60), lineWidth: isSel ? 1.8 : 1.0))
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                        }
+                    }
+                }
+
+                Divider().opacity(0.25)
+
+                oppositeHalfReadoutCardFooter(compact: !isPadPortrait)
+            }
+            .frame(width: sheetW, height: sheetH)
+            .background {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.regularMaterial))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.28, highContrast: contrast == .increased), lineWidth: 1)
+                    )
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 20, x: 0, y: 8)
+            .padding(.top, side == 1 ? topClearance : 0)
+            .padding(.bottom, side == 0 ? 8 : 0)
+
+            if side != 0 { Spacer(minLength: 0) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
     private func overflowTriggerButton(side: UInt8, totalOverflow: Int, shownCount: Int, anchor: CGPoint, compact: Bool = false) -> some View {
         let behavior = engine.fisheyeOverflowBehavior
         let isExpanded = (expandedOverflowSide == side && overflowStage > 0)
@@ -4574,7 +5859,14 @@ struct FisheyeGraphView: View {
         .zIndex(45)
     }
 
-    private func computeOverflowFan(side: UInt8, stage: Int, anchor: CGPoint, extraItems: [FisheyeNode] = []) -> OverflowFanLayout {
+    private func computeOverflowFan(
+        side: UInt8,
+        stage: Int,
+        anchor: CGPoint,
+        extraItems: [FisheyeNode] = [],
+        fanDownward: Bool = false,
+        inwardDirX: CGFloat? = nil
+    ) -> OverflowFanLayout {
         let allItems = extraItems + engine.overflowPreviewNodes.filter { $0.side == side }
         let maxRings: Int = {
             switch stage {
@@ -4584,7 +5876,8 @@ struct FisheyeGraphView: View {
             }
         }()
 
-        let dir: CGFloat = (side == 0) ? 1.0 : -1.0
+        let dir: CGFloat = inwardDirX ?? ((side == 0) ? 1.0 : -1.0)
+        let dirY: CGFloat = fanDownward ? -1.0 : 1.0
         let arcSpanDeg: CGFloat = 84.0
         let arcSpanRad: CGFloat = arcSpanDeg * .pi / 180.0
         let minArcSpacing: CGFloat = 40.0
@@ -4614,7 +5907,7 @@ struct FisheyeGraphView: View {
                 let rad = angleDeg * .pi / 180.0
                 let pos = CGPoint(
                     x: anchor.x + dir * cos(rad) * r,
-                    y: anchor.y + sin(rad) * r
+                    y: anchor.y + dirY * sin(rad) * r
                 )
                 placed.append(OverflowPlacedBubble(node: node, pos: pos))
             }
