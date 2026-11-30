@@ -192,6 +192,7 @@ struct IOSWorkspaceView: View {
 
         GeometryReader { rootGeo in
             let currentWidth = rootGeo.size.width
+            let hideWorkspaceChrome = (engine.activeScreen == .fisheye && engine.isFisheyeChromeHidden)
 
             ZStack {
                 DJTheme.workspaceBackground(
@@ -229,7 +230,7 @@ struct IOSWorkspaceView: View {
                         }
                     }
 
-                    if isRegularSearchDropdownOpen {
+                    if isRegularSearchDropdownOpen && !hideWorkspaceChrome {
                         Color.black.opacity(colorScheme == .dark ? 0.24 : 0.10)
                             .ignoresSafeArea()
                             .contentShape(Rectangle())
@@ -242,22 +243,31 @@ struct IOSWorkspaceView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if isCompactWorkspace {
-                        compactTopBar(highContrast: highContrast)
-                    } else {
-                        regularTopBar(availableWidth: currentWidth, highContrast: highContrast)
+                    if !hideWorkspaceChrome {
+                        if isCompactWorkspace {
+                            compactTopBar(highContrast: highContrast)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        } else {
+                            regularTopBar(availableWidth: currentWidth, highContrast: highContrast)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if isCompactWorkspace {
-                        compactBottomArea(highContrast: highContrast)
-                    } else if !engine.history.isEmpty {
-                        regularBreadcrumbViewer
-                            .padding(.horizontal, 20)
-                            .padding(.top, 4)
-                            .padding(.bottom, 10)
+                    if !hideWorkspaceChrome {
+                        if isCompactWorkspace {
+                            compactBottomArea(highContrast: highContrast)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        } else if !engine.history.isEmpty {
+                            regularBreadcrumbViewer
+                                .padding(.horizontal, 20)
+                                .padding(.top, 4)
+                                .padding(.bottom, 10)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                     }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hideWorkspaceChrome)
 
                 if isCompactSearchPresented {
                     compactSearchOverlay(highContrast: highContrast)
@@ -1219,6 +1229,19 @@ struct IOSWorkspaceView: View {
                                 Label(
                                     "% Share Labels",
                                     systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
+                                )
+                            }
+
+                            Menu {
+                                Picker("Overflow Style", selection: $engine.fisheyeOverflowBehavior) {
+                                    ForEach(FisheyeOverflowBehavior.allCases) { behavior in
+                                        Label(behavior.label, systemImage: behavior.symbolName).tag(behavior)
+                                    }
+                                }
+                            } label: {
+                                Label(
+                                    "Overflow: \(engine.fisheyeOverflowBehavior.label)",
+                                    systemImage: engine.fisheyeOverflowBehavior.symbolName
                                 )
                             }
                         }

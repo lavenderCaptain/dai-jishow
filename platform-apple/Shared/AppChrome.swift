@@ -323,6 +323,16 @@ struct SettingsView: View {
                 Toggle("Show commonality percentages", isOn: $engine.showFisheyePercentages)
                 Stepper("Ideographs per side: \(engine.maxFisheyePerSide)",
                         value: $engine.maxFisheyePerSide, in: 4...24)
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("Overflow behavior", selection: $engine.fisheyeOverflowBehavior) {
+                        ForEach(FisheyeOverflowBehavior.allCases) { behavior in
+                            Text(behavior.label).tag(behavior)
+                        }
+                    }
+                    Text(engine.fisheyeOverflowBehavior.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             #if !os(macOS)

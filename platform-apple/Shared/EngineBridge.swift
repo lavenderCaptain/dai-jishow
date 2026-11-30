@@ -661,6 +661,52 @@ enum KanjiSortOrder: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Configurable behavior for how the Fisheye "+N more" overflow kanji are explored.
+enum FisheyeOverflowBehavior: String, CaseIterable, Identifiable {
+    case boundedSector = "boundedSector"
+    case dockedSheet = "dockedSheet"
+    case orbitPaging = "orbitPaging"
+    case radialFan = "radialFan"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .boundedSector: return "Bounded Sector"
+        case .dockedSheet:   return "Docked Sheet"
+        case .orbitPaging:   return "Orbit Paging"
+        case .radialFan:     return "Classic Fan"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .boundedSector: return "Sector"
+        case .dockedSheet:   return "Sheet"
+        case .orbitPaging:   return "Orbit Paging"
+        case .radialFan:     return "Fan"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .boundedSector: return "circle.lefthalf.filled"
+        case .dockedSheet:   return "sidebar.right"
+        case .orbitPaging:   return "arrow.triangle.2.circlepath"
+        case .radialFan:     return "sparkles"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .boundedSector: return "Pannable half-screen fisheye grid clipped to the active side"
+        case .dockedSheet:   return "Searchable tier-grouped drawer on the opposite half"
+        case .orbitPaging:   return "Page batches of kanji directly in the main elliptical orbit"
+        case .radialFan:     return "Original concentric radial fan-out rings"
+        }
+    }
+}
+
 struct NavBreadcrumb: Identifiable, Equatable {
     let id = UUID()
     let kind: ActiveScreenKind
@@ -737,6 +783,7 @@ final class DaiJishowEngine: ObservableObject {
     private static let includeNamesKey = "daijishow.includeNames"
     private static let maxFisheyePerSideKey = "daijishow.maxFisheyePerSide"
     private static let showFisheyePercentagesKey = "daijishow.showFisheyePercentages"
+    private static let fisheyeOverflowBehaviorKey = "daijishow.fisheyeOverflowBehavior"
     private static let recentKanjiKey = "daijishow.recentKanji"
     private static let wordCosmosTierKey = "daijishow.wordCosmosTier"
     private static let wordCosmosLayoutKey = "daijishow.wordCosmosLayout"
@@ -1115,7 +1162,13 @@ final class DaiJishowEngine: ObservableObject {
 
     @Published var activeWordInsights: WordLexicalInsights?
 
-    @Published var activeScreen: ActiveScreenKind = .fisheye
+    @Published var activeScreen: ActiveScreenKind = .fisheye {
+        didSet {
+            if activeScreen != .fisheye && isFisheyeChromeHidden {
+                isFisheyeChromeHidden = false
+            }
+        }
+    }
     @Published var history: [NavBreadcrumb] = []
     @Published var historyIndex: Int = -1
     @Published var isZStackOpen: Bool = false
@@ -1159,6 +1212,14 @@ final class DaiJishowEngine: ObservableObject {
             }
         }
     }
+    @Published var fisheyeOverflowBehavior: FisheyeOverflowBehavior = .boundedSector {
+        didSet {
+            if isBootstrapped {
+                UserDefaults.standard.set(fisheyeOverflowBehavior.rawValue, forKey: Self.fisheyeOverflowBehaviorKey)
+            }
+        }
+    }
+    @Published var isFisheyeChromeHidden: Bool = false
     @Published var fisheyeMode: dj_fisheye_mode_t = DJ_EDGE_COMPOUNDS
     @Published var selectedFisheyeNode: FisheyeNode?
     @Published var hoveredFisheyeNode: FisheyeNode?
@@ -1252,6 +1313,10 @@ final class DaiJishowEngine: ObservableObject {
         }
         if let savedShowPct = d.object(forKey: Self.showFisheyePercentagesKey) as? Bool {
             self.showFisheyePercentages = savedShowPct
+        }
+        if let savedOverflowRaw = d.string(forKey: Self.fisheyeOverflowBehaviorKey),
+           let overflowBehavior = FisheyeOverflowBehavior(rawValue: savedOverflowRaw) {
+            self.fisheyeOverflowBehavior = overflowBehavior
         }
         if let savedTier = d.string(forKey: Self.wordCosmosTierKey),
            let tier = WordCosmosTier(rawValue: savedTier) {

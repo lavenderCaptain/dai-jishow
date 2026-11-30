@@ -223,6 +223,7 @@ struct MainWorkspaceView: View {
 
         GeometryReader { rootGeo in
             let currentWidth = rootGeo.size.width
+            let hideWorkspaceChrome = (engine.activeScreen == .fisheye && engine.isFisheyeChromeHidden)
 
             ZStack {
                 DJTheme.workspaceBackground(
@@ -260,22 +261,27 @@ struct MainWorkspaceView: View {
                         }
                     }
 
-                    if isSearchDropdownOpen {
+                    if isSearchDropdownOpen && !hideWorkspaceChrome {
                         searchResultsDropdown(availableWidth: currentWidth)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    frostedTopBar(availableWidth: currentWidth, highContrast: highContrast)
+                    if !hideWorkspaceChrome {
+                        frostedTopBar(availableWidth: currentWidth, highContrast: highContrast)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !engine.history.isEmpty {
+                    if !hideWorkspaceChrome && !engine.history.isEmpty {
                         breadcrumbViewer
                             .padding(.horizontal, 20)
                             .padding(.top, 4)
                             .padding(.bottom, 8)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hideWorkspaceChrome)
 
                 if engine.isZStackOpen {
                     ZStackHistoryOverlay(engine: engine)

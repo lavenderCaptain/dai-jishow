@@ -898,6 +898,78 @@ private struct ShortLandscapeLayoutResult {
 }
 #endif
 
+private struct OrbitDisplayItem: Identifiable {
+    let node: FisheyeNode
+    let normX: CGFloat
+    let normY: CGFloat
+    let scale: CGFloat
+    let opacity: Double
+    var id: String { node.id }
+}
+
+private struct BoundedSectorShape: Shape {
+    let side: UInt8
+    var cornerRadius: CGFloat = 24
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let r = min(cornerRadius, min(w, h) * 0.22)
+        let flatW = w * 0.34
+        var p = Path()
+
+        if side == 0 {
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY + r))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.minX + r, y: rect.minY),
+                control: CGPoint(x: rect.minX, y: rect.minY)
+            )
+            p.addLine(to: CGPoint(x: rect.minX + flatW, y: rect.minY))
+            p.addCurve(
+                to: CGPoint(x: rect.maxX, y: rect.midY),
+                control1: CGPoint(x: rect.minX + flatW + (w - flatW) * 0.72, y: rect.minY),
+                control2: CGPoint(x: rect.maxX, y: rect.minY + h * 0.22)
+            )
+            p.addCurve(
+                to: CGPoint(x: rect.minX + flatW, y: rect.maxY),
+                control1: CGPoint(x: rect.maxX, y: rect.maxY - h * 0.22),
+                control2: CGPoint(x: rect.minX + flatW + (w - flatW) * 0.72, y: rect.maxY)
+            )
+            p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.minX, y: rect.maxY - r),
+                control: CGPoint(x: rect.minX, y: rect.maxY)
+            )
+            p.closeSubpath()
+        } else {
+            p.move(to: CGPoint(x: rect.maxX, y: rect.minY + r))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.maxX - r, y: rect.minY),
+                control: CGPoint(x: rect.maxX, y: rect.minY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX - flatW, y: rect.minY))
+            p.addCurve(
+                to: CGPoint(x: rect.minX, y: rect.midY),
+                control1: CGPoint(x: rect.maxX - flatW - (w - flatW) * 0.72, y: rect.minY),
+                control2: CGPoint(x: rect.minX, y: rect.minY + h * 0.22)
+            )
+            p.addCurve(
+                to: CGPoint(x: rect.maxX - flatW, y: rect.maxY),
+                control1: CGPoint(x: rect.minX, y: rect.maxY - h * 0.22),
+                control2: CGPoint(x: rect.maxX - flatW - (w - flatW) * 0.72, y: rect.maxY)
+            )
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.maxY))
+            p.addQuadCurve(
+                to: CGPoint(x: rect.maxX, y: rect.maxY - r),
+                control: CGPoint(x: rect.maxX, y: rect.maxY)
+            )
+            p.closeSubpath()
+        }
+
+        return p
+    }
+}
+
 struct FisheyeGraphView: View {
     @ObservedObject var engine: DaiJishowEngine
     @State private var focusPoint: CGPoint?
@@ -916,6 +988,14 @@ struct FisheyeGraphView: View {
     @State private var portraitOverflowSheetSide: PortraitRailSideChoice?
     @State private var isPortraitCanvasDragging: Bool = false
     @State private var lastHapticNodeId: String?
+    @State private var sectorPanOffset: CGSize = .zero
+    @State private var sectorDragBaseOffset: CGSize = .zero
+    @State private var sectorFocusPoint: CGPoint?
+    @State private var sheetSearchQuery: String = ""
+    @State private var sheetSelectedTier: UInt8?
+    @State private var leftOrbitPage: Int = 0
+    @State private var rightOrbitPage: Int = 0
+    @State private var orbitScrubStartPage: [UInt8: Int] = [:]
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -959,9 +1039,29 @@ struct FisheyeGraphView: View {
     @ViewBuilder
     private func landscapeFisheyeBody(w: CGFloat, h: CGFloat) -> some View {
             let minDim = min(w, h)
-            let cx = w * 0.5
+            let behavior = engine.fisheyeOverflowBehavior
+            let isOverlayExpanded = (expandedOverflowSide != nil && overflowStage > 0)
+            let isFanOpen = isOverlayExpanded && behavior == .radialFan
+            let isBoundedSectorOpen = isOverlayExpanded && behavior == .boundedSector
+            let isDockedSheetOpen = isOverlayExpanded && behavior == .dockedSheet
+            let isAnyExpanded = isFanOpen || isBoundedSectorOpen || isDockedSheetOpen
+
+            let dockedShiftX: CGFloat = {
+                guard isDockedSheetOpen, let activeSide = expandedOverflowSide else { return 0 }
+                let mag = min(36, w * 0.045)
+                return activeSide == 0 ? -mag : mag
+            }()
+            let cx = w * 0.5 + dockedShiftX
             let aspectRatio = Float(max(0.5, w / max(1.0, h)))
             let highContrast = (contrast == .increased)
+
+            let leftAllNodes = allSideNodes(side: 0)
+            let rightAllNodes = allSideNodes(side: 1)
+            let regularPageSize = max(1, engine.maxFisheyePerSide)
+            let leftRegularPages = max(1, Int(ceil(Double(leftAllNodes.count) / Double(regularPageSize))))
+            let rightRegularPages = max(1, Int(ceil(Double(rightAllNodes.count) / Double(regularPageSize))))
+            let activeLeftRegularPage = min(max(0, leftOrbitPage), leftRegularPages - 1)
+            let activeRightRegularPage = min(max(0, rightOrbitPage), rightRegularPages - 1)
 
             #if os(macOS)
             let cy = h * 0.5
@@ -973,13 +1073,33 @@ struct FisheyeGraphView: View {
             let nodePctSize: CGFloat = max(10, nodeDiameter * 0.20)
             let anchorBottomOffset: CGFloat = (w < 700 && activeInspectorNode != nil) ? 128 : 50
             let anchorEdgeInset: CGFloat = 48
-            let guideTopY: CGFloat = controlsHeight + 26
-            let guideBottomY: CGFloat = h - 56
+            let guideTopY: CGFloat = isBoundedSectorOpen ? 16 : (controlsHeight + 26)
+            let guideBottomY: CGFloat = isBoundedSectorOpen ? (h - 16) : (h - 56)
             let hintsHorizPad: CGFloat = 28
             let hintsTopPad: CGFloat = controlsHeight + 24
             let compactOverflowButton = false
+            let orbitItems = buildOrbitDisplayItems(
+                behavior: behavior,
+                leftAllNodes: leftAllNodes,
+                rightAllNodes: rightAllNodes,
+                pageSize: regularPageSize,
+                leftPage: activeLeftRegularPage,
+                rightPage: activeRightRegularPage
+            )
             #else
             let isShortLandscape = (w > h && h < 520)
+            let shortCap = (6...8).contains(engine.maxFisheyePerSide) ? engine.maxFisheyePerSide : 7
+            let leftShortPages = max(1, Int(ceil(Double(leftAllNodes.count) / Double(shortCap))))
+            let rightShortPages = max(1, Int(ceil(Double(rightAllNodes.count) / Double(shortCap))))
+            let activeLeftShortPage = min(max(0, leftOrbitPage), leftShortPages - 1)
+            let activeRightShortPage = min(max(0, rightOrbitPage), rightShortPages - 1)
+            let shortLeftOverride: [FisheyeNode]? = (behavior == .orbitPaging && leftShortPages > 1)
+                ? Array(leftAllNodes.dropFirst(activeLeftShortPage * shortCap).prefix(shortCap))
+                : nil
+            let shortRightOverride: [FisheyeNode]? = (behavior == .orbitPaging && rightShortPages > 1)
+                ? Array(rightAllNodes.dropFirst(activeRightShortPage * shortCap).prefix(shortCap))
+                : nil
+
             let cy = h * (isShortLandscape ? 0.485 : 0.5)
             let spanX = w * (isShortLandscape ? 0.445 : 0.455)
             let spanY = h * (isShortLandscape ? 0.395 : 0.435)
@@ -997,8 +1117,8 @@ struct FisheyeGraphView: View {
                 ? 24
                 : ((w < 700 && activeInspectorNode != nil) ? 128 : 50)
             let anchorEdgeInset: CGFloat = isShortLandscape ? 32 : 48
-            let guideTopY: CGFloat = isShortLandscape ? 22 : (controlsHeight + 26)
-            let guideBottomY: CGFloat = isShortLandscape ? (h - 20) : (h - 56)
+            let guideTopY: CGFloat = isBoundedSectorOpen ? 12 : (isShortLandscape ? 22 : (controlsHeight + 26))
+            let guideBottomY: CGFloat = isBoundedSectorOpen ? (h - 12) : (isShortLandscape ? (h - 20) : (h - 56))
             let hintsHorizPad: CGFloat = isShortLandscape ? 20 : 28
             let hintsTopPad: CGFloat = isShortLandscape ? 6 : (controlsHeight + 24)
             let compactOverflowButton = isShortLandscape
@@ -1010,22 +1130,36 @@ struct FisheyeGraphView: View {
                     cy: cy,
                     centerDiameter: centerDiameter,
                     nodeDiameter: nodeDiameter,
-                    focusPoint: focusPoint
+                    focusPoint: focusPoint,
+                    leftNodesOverride: shortLeftOverride,
+                    rightNodesOverride: shortRightOverride
                 )
                 : nil
             let extraLeftOverflowNodes = shortLayout?.leftOverflowNodes ?? []
             let extraRightOverflowNodes = shortLayout?.rightOverflowNodes ?? []
             let effectiveLeftOverflow = engine.leftOverflowCount + extraLeftOverflowNodes.count
             let effectiveRightOverflow = engine.rightOverflowCount + extraRightOverflowNodes.count
+            let orbitItems: [OrbitDisplayItem] = isShortLandscape
+                ? []
+                : buildOrbitDisplayItems(
+                    behavior: behavior,
+                    leftAllNodes: leftAllNodes,
+                    rightAllNodes: rightAllNodes,
+                    pageSize: regularPageSize,
+                    leftPage: activeLeftRegularPage,
+                    rightPage: activeRightRegularPage
+                )
             #endif
 
             let nodeGlyphSize: CGFloat = nodeDiameter * 0.48
             let leftAnchor = CGPoint(x: anchorEdgeInset, y: h - anchorBottomOffset)
             let rightAnchor = CGPoint(x: w - anchorEdgeInset, y: h - anchorBottomOffset)
-            let isFanOpen = (expandedOverflowSide != nil && overflowStage > 0)
+
+            let dimLeft = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 0)
+            let dimRight = isFanOpen || isBoundedSectorOpen || (isDockedSheetOpen && expandedOverflowSide != 1)
 
             let activeFan: OverflowFanLayout? = {
-                guard let side = expandedOverflowSide, overflowStage > 0 else { return nil }
+                guard isFanOpen, let side = expandedOverflowSide else { return nil }
                 let anchor = (side == 0) ? leftAnchor : rightAnchor
                 #if os(macOS)
                 return computeOverflowFan(side: side, stage: overflowStage, anchor: anchor)
@@ -1039,7 +1173,7 @@ struct FisheyeGraphView: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        if isFanOpen {
+                        if isAnyExpanded {
                             collapseOverflow()
                         } else if engine.selectedFisheyeNode != nil {
                             djWithAnimation(reduceMotion, .easeOut(duration: 0.18)) {
@@ -1049,7 +1183,7 @@ struct FisheyeGraphView: View {
                     }
 
                 #if !os(macOS)
-                if let pt = focusPoint, !isFanOpen, !reduceMotion {
+                if let pt = focusPoint, !isAnyExpanded, !reduceMotion {
                     Circle()
                         .fill(
                             RadialGradient(
@@ -1064,12 +1198,38 @@ struct FisheyeGraphView: View {
                         .allowsHitTesting(false)
                 }
                 #endif
+
+                // Subtle orbital arc indicator when Orbit Paging is active
+                if behavior == .orbitPaging {
+                    #if os(macOS)
+                    if leftRegularPages > 1 {
+                        orbitPageArcOverlay(side: 0, page: activeLeftRegularPage, totalPages: leftRegularPages, cx: cx, cy: cy, spanX: spanX * 0.92, spanY: spanY * 0.92)
+                    }
+                    if rightRegularPages > 1 {
+                        orbitPageArcOverlay(side: 1, page: activeRightRegularPage, totalPages: rightRegularPages, cx: cx, cy: cy, spanX: spanX * 0.92, spanY: spanY * 0.92)
+                    }
+                    #else
+                    let leftArcPages = isShortLandscape ? leftShortPages : leftRegularPages
+                    let leftArcPage = isShortLandscape ? activeLeftShortPage : activeLeftRegularPage
+                    let rightArcPages = isShortLandscape ? rightShortPages : rightRegularPages
+                    let rightArcPage = isShortLandscape ? activeRightShortPage : activeRightRegularPage
+                    if leftArcPages > 1 {
+                        orbitPageArcOverlay(side: 0, page: leftArcPage, totalPages: leftArcPages, cx: cx, cy: cy, spanX: spanX * (isShortLandscape ? 0.88 : 0.92), spanY: spanY * (isShortLandscape ? 0.86 : 0.92))
+                    }
+                    if rightArcPages > 1 {
+                        orbitPageArcOverlay(side: 1, page: rightArcPage, totalPages: rightArcPages, cx: cx, cy: cy, spanX: spanX * (isShortLandscape ? 0.88 : 0.92), spanY: spanY * (isShortLandscape ? 0.86 : 0.92))
+                    }
+                    #endif
+                }
+
                 // Background radial connections & fisheye nodes
                 #if os(macOS)
-                ForEach(engine.fisheyeNodes) { node in
-                    let nx = cx + node.normX * spanX
-                    let ny = cy + node.normY * spanY
-                    let isHighlighted = !isFanOpen && activeInspectorNode?.id == node.id
+                ForEach(orbitItems) { item in
+                    let node = item.node
+                    let nx = cx + item.normX * spanX
+                    let ny = cy + item.normY * spanY
+                    let sideDimmed = (node.side == 0) ? dimLeft : dimRight
+                    let isHighlighted = !sideDimmed && activeInspectorNode?.id == node.id
 
                     Path { path in
                         path.move(to: CGPoint(x: cx, y: cy))
@@ -1079,24 +1239,26 @@ struct FisheyeGraphView: View {
                         )
                     }
                     .stroke(
-                        node.tierColor.opacity(isFanOpen ? 0.05 : (isHighlighted ? 0.85 : 0.30 * node.opacity)),
+                        node.tierColor.opacity(sideDimmed ? 0.05 : (isHighlighted ? 0.85 : 0.30 * item.opacity)),
                         lineWidth: isHighlighted ? 2.6 : 1.5
                     )
                 }
 
-                ForEach(engine.fisheyeNodes) { node in
-                    let nx = cx + node.normX * spanX
-                    let ny = cy + node.normY * spanY
+                ForEach(orbitItems) { item in
+                    let node = item.node
+                    let nx = cx + item.normX * spanX
+                    let ny = cy + item.normY * spanY
+                    let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                     fisheyeNodeBubbleView(
                         node: node,
                         nx: nx,
                         ny: ny,
-                        scale: node.scale,
-                        opacity: node.opacity,
+                        scale: item.scale,
+                        opacity: item.opacity,
                         nodeDiameter: nodeDiameter,
                         nodeGlyphSize: nodeGlyphSize,
                         nodePctSize: nodePctSize,
-                        isFanOpen: isFanOpen
+                        isFanOpen: sideDimmed
                     )
                 }
                 #else
@@ -1105,7 +1267,8 @@ struct FisheyeGraphView: View {
                         let node = item.node
                         let nx = item.pos.x
                         let ny = item.pos.y
-                        let isHighlighted = !isFanOpen && activeInspectorNode?.id == node.id
+                        let sideDimmed = (node.side == 0) ? dimLeft : dimRight
+                        let isHighlighted = !sideDimmed && activeInspectorNode?.id == node.id
 
                         Path { path in
                             path.move(to: CGPoint(x: cx, y: cy))
@@ -1115,12 +1278,13 @@ struct FisheyeGraphView: View {
                             )
                         }
                         .stroke(
-                            node.tierColor.opacity(isFanOpen ? 0.05 : (isHighlighted ? 0.85 : 0.30 * item.opacity)),
+                            node.tierColor.opacity(sideDimmed ? 0.05 : (isHighlighted ? 0.85 : 0.30 * item.opacity)),
                             lineWidth: isHighlighted ? 2.6 : 1.5
                         )
                     }
 
                     ForEach(shortLayout.placed) { item in
+                        let sideDimmed = (item.node.side == 0) ? dimLeft : dimRight
                         fisheyeNodeBubbleView(
                             node: item.node,
                             nx: item.pos.x,
@@ -1130,14 +1294,16 @@ struct FisheyeGraphView: View {
                             nodeDiameter: nodeDiameter,
                             nodeGlyphSize: nodeGlyphSize,
                             nodePctSize: nodePctSize,
-                            isFanOpen: isFanOpen
+                            isFanOpen: sideDimmed
                         )
                     }
                 } else {
-                    ForEach(engine.fisheyeNodes) { node in
-                        let nx = cx + node.normX * spanX
-                        let ny = cy + node.normY * spanY
-                        let isHighlighted = !isFanOpen && activeInspectorNode?.id == node.id
+                    ForEach(orbitItems) { item in
+                        let node = item.node
+                        let nx = cx + item.normX * spanX
+                        let ny = cy + item.normY * spanY
+                        let sideDimmed = (node.side == 0) ? dimLeft : dimRight
+                        let isHighlighted = !sideDimmed && activeInspectorNode?.id == node.id
 
                         Path { path in
                             path.move(to: CGPoint(x: cx, y: cy))
@@ -1147,24 +1313,26 @@ struct FisheyeGraphView: View {
                             )
                         }
                         .stroke(
-                            node.tierColor.opacity(isFanOpen ? 0.05 : (isHighlighted ? 0.85 : 0.30 * node.opacity)),
+                            node.tierColor.opacity(sideDimmed ? 0.05 : (isHighlighted ? 0.85 : 0.30 * item.opacity)),
                             lineWidth: isHighlighted ? 2.6 : 1.5
                         )
                     }
 
-                    ForEach(engine.fisheyeNodes) { node in
-                        let nx = cx + node.normX * spanX
-                        let ny = cy + node.normY * spanY
+                    ForEach(orbitItems) { item in
+                        let node = item.node
+                        let nx = cx + item.normX * spanX
+                        let ny = cy + item.normY * spanY
+                        let sideDimmed = (node.side == 0) ? dimLeft : dimRight
                         fisheyeNodeBubbleView(
                             node: node,
                             nx: nx,
                             ny: ny,
-                            scale: node.scale,
-                            opacity: node.opacity,
+                            scale: item.scale,
+                            opacity: item.opacity,
                             nodeDiameter: nodeDiameter,
                             nodeGlyphSize: nodeGlyphSize,
                             nodePctSize: nodePctSize,
-                            isFanOpen: isFanOpen
+                            isFanOpen: sideDimmed
                         )
                     }
                 }
@@ -1174,7 +1342,7 @@ struct FisheyeGraphView: View {
                 if let kanji = engine.activeKanji {
                     let hideCenterGloss = (engine.recallMode == .hideGloss && !peekCenterGloss)
                     Button {
-                        if isFanOpen {
+                        if isAnyExpanded {
                             collapseOverflow()
                         } else {
                             engine.openKanjiDetail(codepoint: kanji.codepoint)
@@ -1222,8 +1390,9 @@ struct FisheyeGraphView: View {
                     .buttonStyle(.plain)
                     .djAccessibleControl(
                         label: "Center kanji \(kanji.glyph)",
-                        hint: isFanOpen ? "Collapse overflow fan" : "Open kanji detail for \(kanji.glyph)"
+                        hint: isAnyExpanded ? "Close overflow explorer" : "Open kanji detail for \(kanji.glyph)"
                     )
+                    .opacity(isBoundedSectorOpen ? 0.72 : 1.0)
                     .position(x: cx, y: cy)
                     .zIndex(15)
                 }
@@ -1237,20 +1406,23 @@ struct FisheyeGraphView: View {
                 .foregroundStyle(Color.primary.opacity(0.14))
 
                 // Faint directional hints (← PREFIX + CENTER and CENTER + SUFFIX →)
-                HStack {
-                    Text("← PREFIX + CENTER")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.primary.opacity(0.45))
-                    Spacer()
-                    Text("CENTER + SUFFIX →")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.primary.opacity(0.45))
+                if !isBoundedSectorOpen {
+                    HStack {
+                        Text("← PREFIX + CENTER")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.primary.opacity(isDockedSheetOpen && expandedOverflowSide != 0 ? 0.18 : 0.45))
+                        Spacer()
+                        Text("CENTER + SUFFIX →")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.primary.opacity(isDockedSheetOpen && expandedOverflowSide != 1 ? 0.18 : 0.45))
+                    }
+                    .padding(.horizontal, hintsHorizPad)
+                    .padding(.top, hintsTopPad)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
                 }
-                .padding(.horizontal, hintsHorizPad)
-                .padding(.top, hintsTopPad)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                // Overflow Fan-out bubbles
+                // Classic Overflow Fan-out bubbles (Option 4)
                 if let fan = activeFan {
                     ForEach(fan.placed) { item in
                         let sub = item.node
@@ -1319,78 +1491,185 @@ struct FisheyeGraphView: View {
                     }
                 }
 
-                // Escalating overflow trigger buttons
-                #if os(macOS)
-                if engine.leftOverflowCount > 0 {
-                    overflowTriggerButton(
-                        side: 0,
-                        totalOverflow: engine.leftOverflowCount,
-                        shownCount: expandedOverflowSide == 0 ? (activeFan?.placed.count ?? 0) : 0,
-                        anchor: leftAnchor,
-                        compact: compactOverflowButton
+                // Option 1: Bounded Scrollable Sector + Opposite-Side Readout Pill
+                if isBoundedSectorOpen, let activeSide = expandedOverflowSide {
+                    let sectorNodes = (activeSide == 0) ? leftAllNodes : rightAllNodes
+                    boundedSectorOverlay(
+                        side: activeSide,
+                        nodes: sectorNodes,
+                        w: w,
+                        h: h,
+                        cx: cx,
+                        centerDiameter: centerDiameter
                     )
+                    .zIndex(34)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: activeSide == 0 ? .leading : .trailing).combined(with: .opacity))
                 }
 
-                if engine.rightOverflowCount > 0 {
-                    overflowTriggerButton(
-                        side: 1,
-                        totalOverflow: engine.rightOverflowCount,
-                        shownCount: expandedOverflowSide == 1 ? (activeFan?.placed.count ?? 0) : 0,
-                        anchor: rightAnchor,
-                        compact: compactOverflowButton
+                // Option 2: Half-Screen Docked Sheet on Opposite Side
+                if isDockedSheetOpen, let activeSide = expandedOverflowSide {
+                    let sheetNodes = (activeSide == 0) ? leftAllNodes : rightAllNodes
+                    let serverOverflow = (activeSide == 0) ? engine.leftOverflowCount : engine.rightOverflowCount
+                    let totalAvailableEstimate = max(sheetNodes.count, (activeSide == 0 ? engine.fisheyeNodes.filter { $0.side == 0 }.count : engine.fisheyeNodes.filter { $0.side == 1 }.count) + serverOverflow)
+                    #if os(macOS)
+                    let topClearance: CGFloat = max(14, controlsHeight + 22)
+                    let compactDrawer = false
+                    #else
+                    let topClearance: CGFloat = isShortLandscape ? 8 : max(14, controlsHeight + 22)
+                    let compactDrawer = isShortLandscape
+                    #endif
+                    dockedOverflowSheet(
+                        side: activeSide,
+                        nodes: sheetNodes,
+                        totalEstimate: totalAvailableEstimate,
+                        w: w,
+                        h: h,
+                        topClearance: topClearance,
+                        compact: compactDrawer
                     )
-                }
-                #else
-                if effectiveLeftOverflow > 0 {
-                    overflowTriggerButton(
-                        side: 0,
-                        totalOverflow: effectiveLeftOverflow,
-                        shownCount: expandedOverflowSide == 0 ? (activeFan?.placed.count ?? 0) : 0,
-                        anchor: leftAnchor,
-                        compact: compactOverflowButton
-                    )
+                    .zIndex(35)
+                    .transition(reduceMotion ? .opacity : .move(edge: activeSide == 0 ? .trailing : .leading).combined(with: .opacity))
                 }
 
-                if effectiveRightOverflow > 0 {
-                    overflowTriggerButton(
-                        side: 1,
-                        totalOverflow: effectiveRightOverflow,
-                        shownCount: expandedOverflowSide == 1 ? (activeFan?.placed.count ?? 0) : 0,
-                        anchor: rightAnchor,
-                        compact: compactOverflowButton
-                    )
+                // Overflow Triggers or Orbit Paging Steppers
+                if !isBoundedSectorOpen {
+                    if behavior == .orbitPaging {
+                        #if os(macOS)
+                        if leftRegularPages > 1 {
+                            orbitPagingControl(
+                                side: 0,
+                                page: activeLeftRegularPage,
+                                totalPages: leftRegularPages,
+                                totalNodes: leftAllNodes.count,
+                                pageSize: regularPageSize,
+                                anchor: leftAnchor,
+                                canvasWidth: w,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        if rightRegularPages > 1 {
+                            orbitPagingControl(
+                                side: 1,
+                                page: activeRightRegularPage,
+                                totalPages: rightRegularPages,
+                                totalNodes: rightAllNodes.count,
+                                pageSize: regularPageSize,
+                                anchor: rightAnchor,
+                                canvasWidth: w,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        #else
+                        let leftP = isShortLandscape ? activeLeftShortPage : activeLeftRegularPage
+                        let leftTotalP = isShortLandscape ? leftShortPages : leftRegularPages
+                        let leftPageSz = isShortLandscape ? shortCap : regularPageSize
+                        let rightP = isShortLandscape ? activeRightShortPage : activeRightRegularPage
+                        let rightTotalP = isShortLandscape ? rightShortPages : rightRegularPages
+                        let rightPageSz = isShortLandscape ? shortCap : regularPageSize
+                        if leftTotalP > 1 {
+                            orbitPagingControl(
+                                side: 0,
+                                page: leftP,
+                                totalPages: leftTotalP,
+                                totalNodes: leftAllNodes.count,
+                                pageSize: leftPageSz,
+                                anchor: leftAnchor,
+                                canvasWidth: w,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        if rightTotalP > 1 {
+                            orbitPagingControl(
+                                side: 1,
+                                page: rightP,
+                                totalPages: rightTotalP,
+                                totalNodes: rightAllNodes.count,
+                                pageSize: rightPageSz,
+                                anchor: rightAnchor,
+                                canvasWidth: w,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        #endif
+                    } else {
+                        #if os(macOS)
+                        if engine.leftOverflowCount > 0 && !(isDockedSheetOpen && expandedOverflowSide != 0) {
+                            overflowTriggerButton(
+                                side: 0,
+                                totalOverflow: engine.leftOverflowCount,
+                                shownCount: (isFanOpen && expandedOverflowSide == 0) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: leftAnchor,
+                                compact: compactOverflowButton
+                            )
+                        }
+
+                        if engine.rightOverflowCount > 0 && !(isDockedSheetOpen && expandedOverflowSide != 1) {
+                            overflowTriggerButton(
+                                side: 1,
+                                totalOverflow: engine.rightOverflowCount,
+                                shownCount: (isFanOpen && expandedOverflowSide == 1) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: rightAnchor,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        #else
+                        if effectiveLeftOverflow > 0 && !(isDockedSheetOpen && expandedOverflowSide != 0) {
+                            overflowTriggerButton(
+                                side: 0,
+                                totalOverflow: effectiveLeftOverflow,
+                                shownCount: (isFanOpen && expandedOverflowSide == 0) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: leftAnchor,
+                                compact: compactOverflowButton
+                            )
+                        }
+
+                        if effectiveRightOverflow > 0 && !(isDockedSheetOpen && expandedOverflowSide != 1) {
+                            overflowTriggerButton(
+                                side: 1,
+                                totalOverflow: effectiveRightOverflow,
+                                shownCount: (isFanOpen && expandedOverflowSide == 1) ? (activeFan?.placed.count ?? 0) : 0,
+                                anchor: rightAnchor,
+                                compact: compactOverflowButton
+                            )
+                        }
+                        #endif
+                    }
                 }
-                #endif
 
                 // Overlaid controls and bottom inspector card / floating readout pill
-                VStack {
-                    #if os(macOS)
-                    landscapeControlsBar(w: w, aspectRatio: aspectRatio)
-                    #else
-                    if !isShortLandscape {
+                if !isBoundedSectorOpen {
+                    VStack {
+                        #if os(macOS)
                         landscapeControlsBar(w: w, aspectRatio: aspectRatio)
-                    }
-                    #endif
+                        #else
+                        if !isShortLandscape {
+                            landscapeControlsBar(w: w, aspectRatio: aspectRatio)
+                        }
+                        #endif
 
-                    Spacer()
+                        Spacer()
 
-                    #if os(macOS)
-                    landscapeInspectorCard(compactInspector: w < 700)
-                    #else
-                    if isShortLandscape {
-                        shortLandscapeFloatingInspector()
-                            .animation(.spring(response: 0.24, dampingFraction: 0.82), value: activeInspectorNode?.id)
-                    } else {
-                        landscapeInspectorCard(compactInspector: w < 700)
+                        if !isDockedSheetOpen {
+                            #if os(macOS)
+                            landscapeInspectorCard(compactInspector: w < 700)
+                            #else
+                            if isShortLandscape {
+                                shortLandscapeFloatingInspector()
+                                    .animation(.spring(response: 0.24, dampingFraction: 0.82), value: activeInspectorNode?.id)
+                            } else {
+                                landscapeInspectorCard(compactInspector: w < 700)
+                            }
+                            #endif
+                        }
                     }
-                    #endif
+                    .zIndex(32)
                 }
-                .zIndex(32)
             }
             .contentShape(Rectangle())
             .simultaneousGesture(
                 DragGesture(minimumDistance: 10)
                     .onChanged { value in
+                        guard !isBoundedSectorOpen && !isDockedSheetOpen else { return }
                         guard let cp = engine.activeKanji?.codepoint else { return }
                         let loc = value.location
 
@@ -1429,7 +1708,9 @@ struct FisheyeGraphView: View {
                                 cy: cy,
                                 centerDiameter: centerDiameter,
                                 nodeDiameter: nodeDiameter,
-                                focusPoint: loc
+                                focusPoint: loc,
+                                leftNodesOverride: shortLeftOverride,
+                                rightNodesOverride: shortRightOverride
                             )
                             var bestNode: FisheyeNode?
                             var bestDist: CGFloat = .greatestFiniteMagnitude
@@ -1455,14 +1736,14 @@ struct FisheyeGraphView: View {
 
                         var bestNode: FisheyeNode?
                         var bestDist: CGFloat = .greatestFiniteMagnitude
-                        for node in engine.fisheyeNodes {
-                            let bx = cx + node.normX * spanX
-                            let by = cy + node.normY * spanY
+                        for item in orbitItems {
+                            let bx = cx + item.normX * spanX
+                            let by = cy + item.normY * spanY
                             let d = hypot(loc.x - bx, loc.y - by)
-                            let hitRadius = max(36.0, (nodeDiameter * node.scale) * 0.78)
+                            let hitRadius = max(36.0, (nodeDiameter * item.scale) * 0.78)
                             if d <= hitRadius && d < bestDist {
                                 bestDist = d
-                                bestNode = node
+                                bestNode = item.node
                             }
                         }
                         if let bestNode, engine.selectedFisheyeNode?.id != bestNode.id {
@@ -1470,6 +1751,7 @@ struct FisheyeGraphView: View {
                         }
                     }
                     .onEnded { _ in
+                        guard !isBoundedSectorOpen && !isDockedSheetOpen else { return }
                         guard let cp = engine.activeKanji?.codepoint else { return }
                         overflowPointerPos = nil
                         #if !os(macOS)
@@ -1485,72 +1767,75 @@ struct FisheyeGraphView: View {
                     }
             )
             .onContinuousHover { phase in
+                guard !isBoundedSectorOpen && !isDockedSheetOpen else { return }
                 guard let cp = engine.activeKanji?.codepoint else { return }
                 switch phase {
                 case .active(let loc):
-                    #if os(macOS)
-                    let leftCount = engine.leftOverflowCount
-                    let rightCount = engine.rightOverflowCount
-                    #else
-                    let leftCount = effectiveLeftOverflow
-                    let rightCount = effectiveRightOverflow
-                    #endif
-                    let nearLeftTrigger = leftCount > 0 && hypot(loc.x - leftAnchor.x, loc.y - leftAnchor.y) <= 36.0
-                    let nearRightTrigger = rightCount > 0 && hypot(loc.x - rightAnchor.x, loc.y - rightAnchor.y) <= 36.0
-
-                    if nearLeftTrigger || nearRightTrigger {
-                        let targetSide: UInt8 = nearLeftTrigger ? 0 : 1
-                        if expandedOverflowSide != targetSide || overflowStage == 0 {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                                expandedOverflowSide = targetSide
-                                overflowStage = 1
-                                overflowPinnedByTap = false
-                            }
-                        }
-                        overflowPointerPos = loc
-                        hoveredOverflowPos = nil
-                        if engine.hoveredFisheyeNode?.isOverflowPreview == true {
-                            engine.hoveredFisheyeNode = nil
-                        }
-                        return
-                    }
-
-                    if let activeSide = expandedOverflowSide, overflowStage > 0 {
-                        let anchor = (activeSide == 0) ? leftAnchor : rightAnchor
+                    if behavior == .radialFan {
                         #if os(macOS)
-                        let fan = computeOverflowFan(side: activeSide, stage: overflowStage, anchor: anchor)
+                        let leftCount = engine.leftOverflowCount
+                        let rightCount = engine.rightOverflowCount
                         #else
-                        let extraItems = (activeSide == 0) ? extraLeftOverflowNodes : extraRightOverflowNodes
-                        let fan = computeOverflowFan(side: activeSide, stage: overflowStage, anchor: anchor, extraItems: extraItems)
+                        let leftCount = effectiveLeftOverflow
+                        let rightCount = effectiveRightOverflow
                         #endif
-                        let distFromAnchor = hypot(loc.x - anchor.x, loc.y - anchor.y)
-                        let withinHemisphere = (activeSide == 0) ? (loc.x <= cx + 48.0) : (loc.x >= cx - 48.0)
+                        let nearLeftTrigger = leftCount > 0 && hypot(loc.x - leftAnchor.x, loc.y - leftAnchor.y) <= 36.0
+                        let nearRightTrigger = rightCount > 0 && hypot(loc.x - rightAnchor.x, loc.y - rightAnchor.y) <= 36.0
 
-                        if withinHemisphere && distFromAnchor <= fan.maxRadius + 60.0 {
-                            overflowPointerPos = loc
-                            let baseSize: CGFloat = engine.showFisheyePercentages ? 42.0 : 36.0
-                            var bestSub: FisheyeNode?
-                            var bestPos: CGPoint?
-                            var bestDist: CGFloat = .greatestFiniteMagnitude
-
-                            for item in fan.placed {
-                                let d = hypot(item.pos.x - loc.x, item.pos.y - loc.y)
-                                let dockScale: CGFloat = d < 76.0 ? (1.0 + 0.46 * pow(cos((d / 76.0) * (.pi / 2.0)), 2)) : 0.90
-                                let hitR = (baseSize * dockScale) * 0.58
-                                if d <= hitR && d < bestDist {
-                                    bestDist = d
-                                    bestSub = item.node
-                                    bestPos = item.pos
+                        if nearLeftTrigger || nearRightTrigger {
+                            let targetSide: UInt8 = nearLeftTrigger ? 0 : 1
+                            if expandedOverflowSide != targetSide || overflowStage == 0 {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                    expandedOverflowSide = targetSide
+                                    overflowStage = 1
+                                    overflowPinnedByTap = false
                                 }
                             }
-
-                            hoveredOverflowPos = bestPos
-                            if engine.hoveredFisheyeNode?.id != bestSub?.id {
-                                engine.hoveredFisheyeNode = bestSub
+                            overflowPointerPos = loc
+                            hoveredOverflowPos = nil
+                            if engine.hoveredFisheyeNode?.isOverflowPreview == true {
+                                engine.hoveredFisheyeNode = nil
                             }
                             return
-                        } else if !overflowPinnedByTap {
-                            collapseOverflow()
+                        }
+
+                        if let activeSide = expandedOverflowSide, overflowStage > 0 {
+                            let anchor = (activeSide == 0) ? leftAnchor : rightAnchor
+                            #if os(macOS)
+                            let fan = computeOverflowFan(side: activeSide, stage: overflowStage, anchor: anchor)
+                            #else
+                            let extraItems = (activeSide == 0) ? extraLeftOverflowNodes : extraRightOverflowNodes
+                            let fan = computeOverflowFan(side: activeSide, stage: overflowStage, anchor: anchor, extraItems: extraItems)
+                            #endif
+                            let distFromAnchor = hypot(loc.x - anchor.x, loc.y - anchor.y)
+                            let withinHemisphere = (activeSide == 0) ? (loc.x <= cx + 48.0) : (loc.x >= cx - 48.0)
+
+                            if withinHemisphere && distFromAnchor <= fan.maxRadius + 60.0 {
+                                overflowPointerPos = loc
+                                let baseSize: CGFloat = engine.showFisheyePercentages ? 42.0 : 36.0
+                                var bestSub: FisheyeNode?
+                                var bestPos: CGPoint?
+                                var bestDist: CGFloat = .greatestFiniteMagnitude
+
+                                for item in fan.placed {
+                                    let d = hypot(item.pos.x - loc.x, item.pos.y - loc.y)
+                                    let dockScale: CGFloat = d < 76.0 ? (1.0 + 0.46 * pow(cos((d / 76.0) * (.pi / 2.0)), 2)) : 0.90
+                                    let hitR = (baseSize * dockScale) * 0.58
+                                    if d <= hitR && d < bestDist {
+                                        bestDist = d
+                                        bestSub = item.node
+                                        bestPos = item.pos
+                                    }
+                                }
+
+                                hoveredOverflowPos = bestPos
+                                if engine.hoveredFisheyeNode?.id != bestSub?.id {
+                                    engine.hoveredFisheyeNode = bestSub
+                                }
+                                return
+                            } else if !overflowPinnedByTap {
+                                collapseOverflow()
+                            }
                         }
                     }
 
@@ -1569,7 +1854,9 @@ struct FisheyeGraphView: View {
                                 cy: cy,
                                 centerDiameter: centerDiameter,
                                 nodeDiameter: nodeDiameter,
-                                focusPoint: loc
+                                focusPoint: loc,
+                                leftNodesOverride: shortLeftOverride,
+                                rightNodesOverride: shortRightOverride
                             )
                             var bestNode: FisheyeNode?
                             var bestDist: CGFloat = .greatestFiniteMagnitude
@@ -1606,14 +1893,14 @@ struct FisheyeGraphView: View {
 
                         var bestNode: FisheyeNode?
                         var bestDist: CGFloat = .greatestFiniteMagnitude
-                        for node in engine.fisheyeNodes {
-                            let bx = cx + node.normX * spanX
-                            let by = cy + node.normY * spanY
+                        for item in orbitItems {
+                            let bx = cx + item.normX * spanX
+                            let by = cy + item.normY * spanY
                             let d = hypot(loc.x - bx, loc.y - by)
-                            let hitRadius = (nodeDiameter * node.scale) * 0.60
+                            let hitRadius = (nodeDiameter * item.scale) * 0.60
                             if d <= hitRadius && d < bestDist {
                                 bestDist = d
-                                bestNode = node
+                                bestNode = item.node
                             }
                         }
                         if engine.hoveredFisheyeNode?.id != bestNode?.id {
@@ -1624,7 +1911,7 @@ struct FisheyeGraphView: View {
                 case .ended:
                     focusPoint = nil
                     engine.hoveredFisheyeNode = nil
-                    if !overflowPinnedByTap {
+                    if behavior == .radialFan && !overflowPinnedByTap {
                         collapseOverflow()
                     }
                     #if !os(macOS)
@@ -1636,10 +1923,34 @@ struct FisheyeGraphView: View {
             .onChange(of: engine.activeKanji?.codepoint) { _, _ in
                 focusPoint = nil
                 peekCenterGloss = false
+                leftOrbitPage = 0
+                rightOrbitPage = 0
                 collapseOverflow()
             }
             .onChange(of: engine.fisheyeMode) { _, _ in
+                leftOrbitPage = 0
+                rightOrbitPage = 0
                 collapseOverflow()
+            }
+            .onChange(of: engine.fisheyeOverflowBehavior) { _, _ in
+                leftOrbitPage = 0
+                rightOrbitPage = 0
+                collapseOverflow()
+            }
+            .onChange(of: engine.maxFisheyePerSide) { _, _ in
+                leftOrbitPage = 0
+                rightOrbitPage = 0
+                collapseOverflow()
+            }
+            .onChange(of: engine.includeNames) { _, _ in
+                leftOrbitPage = 0
+                rightOrbitPage = 0
+                collapseOverflow()
+            }
+            .onDisappear {
+                if engine.isFisheyeChromeHidden {
+                    engine.isFisheyeChromeHidden = false
+                }
             }
     }
 
@@ -1717,16 +2028,18 @@ struct FisheyeGraphView: View {
         cy: CGFloat,
         centerDiameter: CGFloat,
         nodeDiameter: CGFloat,
-        focusPoint: CGPoint?
+        focusPoint: CGPoint?,
+        leftNodesOverride: [FisheyeNode]? = nil,
+        rightNodesOverride: [FisheyeNode]? = nil
     ) -> ShortLandscapeLayoutResult {
         let shortCap = (6...8).contains(engine.maxFisheyePerSide) ? engine.maxFisheyePerSide : 7
         let allLeft = engine.fisheyeNodes.filter { $0.side == 0 }
         let allRight = engine.fisheyeNodes.filter { $0.side == 1 }
 
-        let leftVisible = Array(allLeft.prefix(shortCap))
-        let rightVisible = Array(allRight.prefix(shortCap))
-        let leftTrimmed = Array(allLeft.dropFirst(leftVisible.count))
-        let rightTrimmed = Array(allRight.dropFirst(rightVisible.count))
+        let leftVisible = leftNodesOverride ?? Array(allLeft.prefix(shortCap))
+        let rightVisible = rightNodesOverride ?? Array(allRight.prefix(shortCap))
+        let leftTrimmed = leftNodesOverride == nil ? Array(allLeft.dropFirst(leftVisible.count)) : []
+        let rightTrimmed = rightNodesOverride == nil ? Array(allRight.dropFirst(rightVisible.count)) : []
 
         let nodeBaseRadius = nodeDiameter * 0.5
         // Anisotropic elliptical radii: stretch horizontally (1.85x - 2.15x Ry) while
@@ -1944,6 +2257,29 @@ struct FisheyeGraphView: View {
                 .djBorderlessMenu()
                 .fixedSize()
                 .help("Top-N per side — how many neighbor kanji to show on each side of the center kanji. More = fuller graph; fewer = calmer view.")
+
+                Menu {
+                    ForEach(FisheyeOverflowBehavior.allCases) { behavior in
+                        Button {
+                            engine.fisheyeOverflowBehavior = behavior
+                        } label: {
+                            if engine.fisheyeOverflowBehavior == behavior {
+                                Label(behavior.label, systemImage: "checkmark")
+                            } else {
+                                Label(behavior.label, systemImage: behavior.symbolName)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(engine.fisheyeOverflowBehavior.shortLabel, systemImage: engine.fisheyeOverflowBehavior.symbolName)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .djGlassCapsule(interactive: true)
+                }
+                .djBorderlessMenu()
+                .fixedSize()
+                .help("Overflow behavior — choose how '+ more' kanji are explored: \(engine.fisheyeOverflowBehavior.description)")
 
                 Button {
                     engine.showFisheyePercentages.toggle()
@@ -3191,38 +3527,981 @@ struct FisheyeGraphView: View {
         #endif
     }
 
+    private func allSideNodes(side: UInt8) -> [FisheyeNode] {
+        var seen = Set<UInt32>()
+        var result: [FisheyeNode] = []
+        for node in engine.fisheyeNodes where node.side == side {
+            if seen.insert(node.codepoint).inserted {
+                result.append(node)
+            }
+        }
+        for node in engine.overflowPreviewNodes where node.side == side {
+            if seen.insert(node.codepoint).inserted {
+                result.append(node)
+            }
+        }
+        return result
+    }
+
+    private func buildOrbitDisplayItems(
+        behavior: FisheyeOverflowBehavior,
+        leftAllNodes: [FisheyeNode],
+        rightAllNodes: [FisheyeNode],
+        pageSize: Int,
+        leftPage: Int,
+        rightPage: Int
+    ) -> [OrbitDisplayItem] {
+        let baseLeft = engine.fisheyeNodes.filter { $0.side == 0 }
+        let baseRight = engine.fisheyeNodes.filter { $0.side == 1 }
+        guard behavior == .orbitPaging else {
+            return (baseLeft + baseRight).map {
+                OrbitDisplayItem(node: $0, normX: $0.normX, normY: $0.normY, scale: $0.scale, opacity: Double($0.opacity))
+            }
+        }
+
+        func mapSide(base: [FisheyeNode], all: [FisheyeNode], page: Int) -> [OrbitDisplayItem] {
+            if page == 0 || base.isEmpty {
+                return base.map {
+                    OrbitDisplayItem(node: $0, normX: $0.normX, normY: $0.normY, scale: $0.scale, opacity: Double($0.opacity))
+                }
+            }
+            let slice = Array(all.dropFirst(page * pageSize).prefix(pageSize))
+            return slice.enumerated().map { idx, node in
+                let slot = base[min(idx, base.count - 1)]
+                return OrbitDisplayItem(
+                    node: node,
+                    normX: slot.normX,
+                    normY: slot.normY,
+                    scale: slot.scale,
+                    opacity: Double(slot.opacity)
+                )
+            }
+        }
+
+        return mapSide(base: baseLeft, all: leftAllNodes, page: leftPage)
+            + mapSide(base: baseRight, all: rightAllNodes, page: rightPage)
+    }
+
+    private func setOrbitPage(side: UInt8, to targetPage: Int, totalPages: Int) {
+        let clamped = max(0, min(max(0, totalPages - 1), targetPage))
+        let current = (side == 0) ? leftOrbitPage : rightOrbitPage
+        guard current != clamped else { return }
+        djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
+            if side == 0 {
+                leftOrbitPage = clamped
+            } else {
+                rightOrbitPage = clamped
+            }
+        }
+        #if canImport(UIKit) && !os(watchOS)
+        let generator = UISelectionFeedbackGenerator()
+        generator.selectionChanged()
+        #endif
+    }
+
+    @ViewBuilder
+    private func orbitPageArcOverlay(side: UInt8, page: Int, totalPages: Int, cx: CGFloat, cy: CGFloat, spanX: CGFloat, spanY: CGFloat) -> some View {
+        let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
+        let arcR = min(spanX, spanY * 1.15)
+        let dotCount = min(totalPages, 9)
+
+        ZStack {
+            Path { p in
+                let steps = 28
+                for i in 0...steps {
+                    let frac = CGFloat(i) / CGFloat(steps)
+                    let deg = -54.0 + frac * 108.0
+                    let rad = deg * .pi / 180.0
+                    let pt = CGPoint(
+                        x: cx + dirX * cos(rad) * spanX * 1.06,
+                        y: cy + sin(rad) * spanY * 1.04
+                    )
+                    if i == 0 {
+                        p.move(to: pt)
+                    } else {
+                        p.addLine(to: pt)
+                    }
+                }
+            }
+            .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+
+            ForEach(0..<dotCount, id: \.self) { idx in
+                let frac = dotCount <= 1 ? 0.5 : CGFloat(idx) / CGFloat(dotCount - 1)
+                let deg = -42.0 + frac * 84.0
+                let rad = deg * .pi / 180.0
+                let px = cx + dirX * cos(rad) * spanX * 1.06
+                let py = cy + sin(rad) * spanY * 1.04
+                let activeIdx = totalPages <= dotCount
+                    ? page
+                    : Int((Double(page) / Double(max(1, totalPages - 1))) * Double(dotCount - 1) + 0.5)
+                let isActive = (idx == activeIdx)
+                Circle()
+                    .fill(isActive ? Color.cyan : Color.primary.opacity(0.22))
+                    .frame(width: isActive ? 7 : 4.5, height: isActive ? 7 : 4.5)
+                    .position(x: px, y: py)
+            }
+        }
+        .frame(maxWidth: max(1, arcR * 2.5), maxHeight: .infinity)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func orbitPagingControl(
+        side: UInt8,
+        page: Int,
+        totalPages: Int,
+        totalNodes: Int,
+        pageSize: Int,
+        anchor: CGPoint,
+        canvasWidth: CGFloat,
+        compact: Bool
+    ) -> some View {
+        let startItem = page * pageSize + 1
+        let endItem = min(totalNodes, (page + 1) * pageSize)
+        let pillX = side == 0
+            ? max(compact ? 68 : 92, anchor.x + (compact ? 26 : 36))
+            : min(canvasWidth - (compact ? 68 : 92), anchor.x - (compact ? 26 : 36))
+
+        HStack(spacing: compact ? 6 : 8) {
+            Button {
+                setOrbitPage(side: side, to: page - 1, totalPages: totalPages)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: compact ? 10 : 11, weight: .bold))
+                    .frame(width: compact ? 22 : 24, height: compact ? 22 : 24)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(page <= 0)
+            .opacity(page <= 0 ? 0.35 : 0.95)
+            .djAccessibleControl(label: "Previous \(side == 0 ? "prefix" : "suffix") orbit page")
+
+            VStack(spacing: 0) {
+                Text("\(page + 1) / \(totalPages)")
+                    .font(.system(size: compact ? 11 : 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.primary)
+                if !compact {
+                    Text("\(startItem)–\(endItem) of \(totalNodes)")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button {
+                setOrbitPage(side: side, to: page + 1, totalPages: totalPages)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: compact ? 10 : 11, weight: .bold))
+                    .frame(width: compact ? 22 : 24, height: compact ? 22 : 24)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(page >= totalPages - 1)
+            .opacity(page >= totalPages - 1 ? 0.35 : 0.95)
+            .djAccessibleControl(label: "Next \(side == 0 ? "prefix" : "suffix") orbit page")
+        }
+        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.vertical, compact ? 4 : 6)
+        .djGlassCapsule(interactive: true)
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.cyan.opacity(0.65), lineWidth: 1.2)
+        )
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    if orbitScrubStartPage[side] == nil {
+                        orbitScrubStartPage[side] = page
+                    }
+                    let basePage = orbitScrubStartPage[side] ?? page
+                    let stepPx: CGFloat = compact ? 18 : 22
+                    let delta = Int((value.translation.width / stepPx).rounded())
+                    setOrbitPage(side: side, to: basePage + delta, totalPages: totalPages)
+                }
+                .onEnded { _ in
+                    orbitScrubStartPage[side] = nil
+                }
+        )
+        .help("Tap arrows or drag horizontally to page through all \(totalNodes) \(side == 0 ? "prefix" : "suffix") kanji")
+        .position(x: pillX, y: anchor.y)
+        .zIndex(45)
+    }
+
+    @ViewBuilder
+    private func boundedSectorOverlay(
+        side: UInt8,
+        nodes: [FisheyeNode],
+        w: CGFloat,
+        h: CGFloat,
+        cx: CGFloat,
+        centerDiameter: CGFloat
+    ) -> some View {
+        let sectorX: CGFloat = side == 0 ? 8 : min(w - 170, cx + centerDiameter * 0.54)
+        let sectorW: CGFloat = side == 0
+            ? max(170, cx - centerDiameter * 0.54 - 8)
+            : max(170, w - 8 - sectorX)
+        let sectorH: CGFloat = max(180, h - 16)
+        let sectorY: CGFloat = 8
+
+        let headerH: CGFloat = 42
+        let isCompactHeight = h < 500
+        let cellPitch: CGFloat = isCompactHeight ? 45 : 54
+        let cols = max(4, min(7, Int(floor((sectorW - 24) / cellPitch))))
+        let rowPitch: CGFloat = isCompactHeight ? 46 : 54
+        let totalRows = Int(ceil(Double(nodes.count) / Double(cols)))
+        let viewH = max(60, sectorH - headerH - 12)
+        let contentH = CGFloat(totalRows) * rowPitch + 16
+        let maxPanUp = max(0, contentH - viewH)
+        let clampedPanY = min(18, max(-(maxPanUp + 18), sectorPanOffset.height))
+        let baseBubble: CGFloat = isCompactHeight ? 35 : 41
+        let sectorCenterX = sectorX + sectorW * 0.5
+        let sectorCenterY = sectorY + sectorH * 0.5
+
+        let readoutMargin: CGFloat = 14
+        let oppW = max(180, min(330, (side == 0 ? (w - (cx + centerDiameter * 0.48)) : (cx - centerDiameter * 0.48)) - readoutMargin * 2))
+        let oppCenterX = side == 0
+            ? (w - readoutMargin - oppW * 0.5)
+            : (readoutMargin + oppW * 0.5)
+
+        ZStack {
+            // Bounded curved half-screen fisheye container
+            ZStack(alignment: .topLeading) {
+                BoundedSectorShape(side: side, cornerRadius: 24)
+                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.regularMaterial))
+
+                // Interactive pannable fisheye nodes clipped cleanly inside the sector
+                ZStack {
+                    ForEach(Array(nodes.enumerated()), id: \.element.id) { idx, node in
+                        let row = idx / cols
+                        let col = idx % cols
+                        let rawY = headerH + 8 + CGFloat(row) * rowPitch + rowPitch * 0.5 + clampedPanY
+
+                        if rawY >= headerH - 14 && rawY <= sectorH + 22 {
+                            let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
+                            let clampedNY = min(1.0, max(-1.0, ny))
+                            let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
+                            let edgeInset: CGFloat = 26
+                            let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
+                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+                            let baseX = side == 0
+                                ? (edgeInset + colFrac * availW)
+                                : ((sectorW - edgeInset) - colFrac * availW)
+
+                            let edgeScale = max(0.72, 1.0 - 0.22 * pow(abs(clampedNY), 2.2))
+                            let lensScaleAndPos: (CGPoint, CGFloat, Double) = {
+                                let tierBoost: CGFloat = node.commonalityTier == 0 ? 1.08 : (node.commonalityTier == 1 ? 1.0 : 0.92)
+                                guard let fp = sectorFocusPoint else {
+                                    return (CGPoint(x: baseX, y: rawY), edgeScale * tierBoost, max(0.72, 1.0 - 0.18 * abs(clampedNY)))
+                                }
+                                let dx = baseX - fp.x
+                                let dy = rawY - fp.y
+                                let dist = hypot(dx, dy)
+                                let lensR: CGFloat = 112
+                                if dist < lensR {
+                                    let u = dist / lensR
+                                    let falloff = cos(u * .pi * 0.5)
+                                    let dome = falloff * falloff
+                                    let mag = min(1.46, edgeScale * (1.0 + 0.52 * dome)) * tierBoost
+                                    let push = 11.0 * sin(u * .pi) * falloff
+                                    let px = dist > 0.5 ? baseX + (dx / dist) * push : baseX
+                                    let py = dist > 0.5 ? rawY + (dy / dist) * push : rawY
+                                    return (CGPoint(x: px, y: py), mag, 1.0)
+                                } else {
+                                    let farT = min(1.0, (dist - lensR) / 140.0)
+                                    return (CGPoint(x: baseX, y: rawY), max(0.68, edgeScale * (1.0 - 0.12 * farT)) * tierBoost, max(0.62, 0.92 - 0.22 * farT))
+                                }
+                            }()
+
+                            let pos = lensScaleAndPos.0
+                            let sc = lensScaleAndPos.1
+                            let op = lensScaleAndPos.2
+                            let diam = baseBubble * sc
+                            let isSelected = engine.selectedFisheyeNode?.id == node.id
+                            let isHov = engine.hoveredFisheyeNode?.id == node.id
+                            let active = isSelected || isHov
+
+                            Button {
+                                if isSelected {
+                                    engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                } else {
+                                    djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                        engine.selectedFisheyeNode = node
+                                    }
+                                }
+                            } label: {
+                                VStack(spacing: 0) {
+                                    Text(node.glyph)
+                                        .font(.system(size: max(11, 15.0 * sc), weight: active ? .bold : .semibold))
+                                        .foregroundStyle(.primary)
+                                    if engine.showFisheyePercentages {
+                                        Text(node.shareText)
+                                            .font(.system(size: max(7.5, 8.2 * sc), weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(node.tierColor)
+                                    }
+                                }
+                                .frame(width: diam, height: diam)
+                                .background {
+                                    Circle()
+                                        .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.ultraThinMaterial))
+                                        .overlay(Circle().fill(node.tierColor.opacity(active ? 0.36 : 0.18)))
+                                        .overlay(
+                                            Circle().strokeBorder(
+                                                active ? Color.primary : node.tierColor.opacity(0.85),
+                                                style: tierStrokeStyle(for: node.commonalityTier, highlighted: active)
+                                            )
+                                        )
+                                }
+                                .shadow(color: active ? node.tierColor.opacity(0.55) : Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: active ? 8 : 4)
+                            }
+                            .buttonStyle(.plain)
+                            .opacity(op)
+                            .position(pos)
+                            .zIndex(active ? 20 : Double(sc * 10.0))
+                        }
+                    }
+                }
+                .frame(width: sectorW, height: sectorH)
+                .contentShape(BoundedSectorShape(side: side, cornerRadius: 24))
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 2, coordinateSpace: .local)
+                        .onChanged { value in
+                            let newY = min(18, max(-(maxPanUp + 18), sectorDragBaseOffset.height + value.translation.height))
+                            sectorPanOffset = CGSize(width: 0, height: newY)
+                            sectorFocusPoint = value.location
+
+                            var bestNode: FisheyeNode?
+                            var bestDist: CGFloat = .greatestFiniteMagnitude
+                            for (idx, node) in nodes.enumerated() {
+                                let row = idx / cols
+                                let col = idx % cols
+                                let rawY = headerH + 8 + CGFloat(row) * rowPitch + rowPitch * 0.5 + newY
+                                guard rawY >= headerH - 14 && rawY <= sectorH + 22 else { continue }
+                                let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
+                                let clampedNY = min(1.0, max(-1.0, ny))
+                                let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
+                                let edgeInset: CGFloat = 26
+                                let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
+                                let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+                                let baseX = side == 0 ? (edgeInset + colFrac * availW) : ((sectorW - edgeInset) - colFrac * availW)
+                                let d = hypot(baseX - value.location.x, rawY - value.location.y)
+                                if d <= 38 && d < bestDist {
+                                    bestDist = d
+                                    bestNode = node
+                                }
+                            }
+                            if let bestNode, engine.selectedFisheyeNode?.id != bestNode.id {
+                                engine.selectedFisheyeNode = bestNode
+                                triggerPortraitSelectionHaptic(for: bestNode.id)
+                            }
+                        }
+                        .onEnded { _ in
+                            let clamped = min(0, max(-maxPanUp, sectorPanOffset.height))
+                            djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.82)) {
+                                sectorPanOffset = CGSize(width: 0, height: clamped)
+                                sectorDragBaseOffset = sectorPanOffset
+                                sectorFocusPoint = nil
+                            }
+                            lastHapticNodeId = nil
+                        }
+                )
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let loc):
+                        sectorFocusPoint = loc
+                        var bestNode: FisheyeNode?
+                        var bestDist: CGFloat = .greatestFiniteMagnitude
+                        for (idx, node) in nodes.enumerated() {
+                            let row = idx / cols
+                            let col = idx % cols
+                            let rawY = headerH + 8 + CGFloat(row) * rowPitch + rowPitch * 0.5 + clampedPanY
+                            guard rawY >= headerH - 14 && rawY <= sectorH + 22 else { continue }
+                            let ny = ((rawY - sectorH * 0.5) / max(1.0, sectorH * 0.5))
+                            let clampedNY = min(1.0, max(-1.0, ny))
+                            let curveSpan = max(0.42, 1.0 - 0.54 * clampedNY * clampedNY)
+                            let edgeInset: CGFloat = 26
+                            let availW = max(72, sectorW * curveSpan - edgeInset * 2.0)
+                            let colFrac = cols <= 1 ? 0.5 : CGFloat(col) / CGFloat(cols - 1)
+                            let baseX = side == 0 ? (edgeInset + colFrac * availW) : ((sectorW - edgeInset) - colFrac * availW)
+                            let d = hypot(baseX - loc.x, rawY - loc.y)
+                            if d <= 34 && d < bestDist {
+                                bestDist = d
+                                bestNode = node
+                            }
+                        }
+                        if engine.hoveredFisheyeNode?.id != bestNode?.id {
+                            engine.hoveredFisheyeNode = bestNode
+                        }
+                    case .ended:
+                        sectorFocusPoint = nil
+                        engine.hoveredFisheyeNode = nil
+                    }
+                }
+
+                // Header bar inside sector
+                HStack(spacing: 8) {
+                    if side == 0 {
+                        Text("← Prefixes (\(nodes.count))")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 4)
+                        Button {
+                            collapseOverflow()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 17))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Close bounded sector")
+                    } else {
+                        Button {
+                            collapseOverflow()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 17))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Close bounded sector")
+                        Spacer(minLength: 4)
+                        Text("Suffixes (\(nodes.count)) →")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .frame(width: side == 0 ? sectorW * 0.72 : sectorW * 0.72, alignment: side == 0 ? .leading : .trailing)
+                .frame(maxWidth: .infinity, alignment: side == 0 ? .leading : .trailing)
+                .background(
+                    LinearGradient(
+                        colors: [Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+
+                // Slim vertical scroll indicator along straight outer edge when scrollable
+                if maxPanUp > 0 {
+                    let progress = min(1.0, max(0.0, -clampedPanY / maxPanUp))
+                    let trackH = max(40, sectorH - headerH - 36)
+                    let thumbH = max(24, trackH * (viewH / contentH))
+                    let thumbY = headerH + 14 + progress * (trackH - thumbH)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.cyan.opacity(0.65))
+                        .frame(width: 3, height: thumbH)
+                        .position(x: side == 0 ? 5 : (sectorW - 5), y: thumbY + thumbH * 0.5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(width: sectorW, height: sectorH)
+            .clipShape(BoundedSectorShape(side: side, cornerRadius: 24))
+            .overlay(
+                BoundedSectorShape(side: side, cornerRadius: 24)
+                    .stroke(Color.cyan.opacity(0.45), lineWidth: 1.2)
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.16), radius: 18, x: 0, y: 8)
+            .position(x: sectorCenterX, y: sectorCenterY)
+
+            // Docked readout card on opposite (dimmed) half
+            oppositeHalfReadoutCard(width: oppW, onClose: collapseOverflow)
+                .position(x: oppCenterX, y: h - (isCompactHeight ? 54 : 66))
+        }
+    }
+
+    @ViewBuilder
+    private func oppositeHalfReadoutCard(width: CGFloat, onClose: @escaping () -> Void) -> some View {
+        GlassCard(cornerRadius: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let active = activeInspectorNode {
+                    let speakTarget = active.compoundKana.isEmpty ? active.glyph : active.compoundKana
+                    HStack(spacing: 6) {
+                        Text(active.compoundWord.isEmpty ? active.glyph : active.compoundWord)
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                        if !active.compoundKana.isEmpty && engine.recallMode != .hideKana {
+                            Text("【\(active.compoundKana)】")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 2)
+                        Text("\(active.tierLabel) · \(active.shareText)")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(active.tierColor.opacity(0.20)))
+                            .foregroundStyle(active.tierColor)
+                    }
+                    if engine.recallMode != .hideGloss {
+                        Text(active.compoundGloss.isEmpty ? "Tap again to re-center" : active.compoundGloss)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: 6) {
+                        SpeakerButton(text: speakTarget, variant: .compact, extraHelp: "Hear compound reading")
+                        if active.topEntryId > 0 {
+                            Button {
+                                engine.openWordEntry(entryId: active.topEntryId)
+                            } label: {
+                                Label("Word", systemImage: "book.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(Color.accentColor))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button {
+                            engine.openKanjiDetail(codepoint: active.codepoint)
+                        } label: {
+                            Image(systemName: "character.book.closed")
+                                .font(.caption2.weight(.semibold))
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(Color.primary.opacity(0.12)))
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            engine.openFisheye(codepoint: active.codepoint)
+                        } label: {
+                            Image(systemName: "scope")
+                                .font(.caption2.weight(.semibold))
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(Color.primary.opacity(0.12)))
+                        }
+                        .buttonStyle(.plain)
+                        Spacer(minLength: 0)
+                        Button("Done", action: onClose)
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let kanji = engine.activeKanji {
+                    let readings = (kanji.onReadings.prefix(1) + kanji.kunReadings.prefix(1)).joined(separator: "・")
+                    HStack(spacing: 6) {
+                        Text(kanji.glyph)
+                            .font(.subheadline.weight(.bold))
+                        if !readings.isEmpty && engine.recallMode != .hideKana {
+                            Text("【\(readings)】")
+                                .font(.caption)
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 2)
+                        Button("Done", action: onClose)
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                    }
+                    if engine.recallMode != .hideGloss {
+                        Text(kanji.meanings.isEmpty ? "Drag inside sector to pan & focus" : kanji.meanings)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+        }
+        .frame(width: width)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 12, x: 0, y: 6)
+    }
+
+    @ViewBuilder
+    private func dockedOverflowSheet(
+        side: UInt8,
+        nodes: [FisheyeNode],
+        totalEstimate: Int,
+        w: CGFloat,
+        h: CGFloat,
+        topClearance: CGFloat,
+        compact: Bool
+    ) -> some View {
+        let sheetW = min(460, max(230, w * 0.48))
+        let bottomInset: CGFloat = compact ? 8 : 14
+        let sheetH = max(200, h - topClearance - bottomInset)
+        let query = sheetSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        let filteredNodes: [FisheyeNode] = query.isEmpty ? nodes : nodes.filter { node in
+            node.glyph.lowercased().contains(query)
+            || node.compoundWord.lowercased().contains(query)
+            || node.compoundKana.lowercased().contains(query)
+            || node.compoundGloss.lowercased().contains(query)
+        }
+
+        let tierOrder: [UInt8] = [0, 1, 2, 3]
+        let tiers: [(UInt8, String, Color, [FisheyeNode])] = tierOrder.compactMap { tier in
+            let matches = filteredNodes.filter { $0.commonalityTier == tier }
+            guard !matches.isEmpty else { return nil }
+            return (tier, matches[0].tierLabel, matches[0].tierColor, matches)
+        }
+
+        let tileMin: CGFloat = compact ? 40 : 46
+        let columns = [GridItem(.adaptive(minimum: tileMin, maximum: 58), spacing: 6)]
+
+        HStack(spacing: 0) {
+            if side == 0 { Spacer(minLength: 0) }
+
+            VStack(spacing: 0) {
+                // Header
+                HStack(spacing: 8) {
+                    Text(side == 0 ? "Prefixes (\(totalEstimate))" : "Suffixes (\(totalEstimate))")
+                        .font(compact ? .subheadline.weight(.bold) : .headline.weight(.bold))
+                        .lineLimit(1)
+                    if totalEstimate > nodes.count {
+                        Text("top \(nodes.count)")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        collapseOverflow()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .djAccessibleControl(label: "Close drawer")
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, compact ? 10 : 12)
+                .padding(.bottom, 6)
+
+                ScrollViewReader { proxy in
+                    // Quick-jump tier pills
+                    if !tiers.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    let isActive = sheetSelectedTier == tier
+                                    Button {
+                                        sheetSelectedTier = tier
+                                        withAnimation(.easeInOut(duration: 0.22)) {
+                                            proxy.scrollTo("sheet-tier-\(tier)", anchor: .top)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Circle().fill(color).frame(width: 6, height: 6)
+                                            Text("\(label) (\(groupNodes.count))")
+                                                .font(.caption2.weight(.semibold))
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            Capsule().fill(color.opacity(isActive ? 0.26 : 0.12))
+                                        )
+                                        .overlay(
+                                            Capsule().strokeBorder(color.opacity(isActive ? 0.85 : 0.35), lineWidth: 1)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                        }
+                        .padding(.bottom, 6)
+                    }
+
+                    // Search field
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Search \(nodes.count) kanji...", text: $sheetSearchQuery)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .autocorrectionDisabled()
+                            #if !os(macOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        if !sheetSearchQuery.isEmpty {
+                            Button {
+                                sheetSearchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, compact ? 6 : 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Color.primary.opacity(0.08))
+                    )
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+
+                    Divider().opacity(0.25)
+
+                    // Tier-grouped kanji grid
+                    ScrollView {
+                        if tiers.isEmpty {
+                            Text("No matching kanji")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 28)
+                        } else {
+                            LazyVStack(alignment: .leading, spacing: 10) {
+                                ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack(spacing: 6) {
+                                            Text(label)
+                                                .font(.caption.weight(.bold))
+                                                .foregroundStyle(color)
+                                            Text("\(groupNodes.count)")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .id("sheet-tier-\(tier)")
+
+                                        LazyVGrid(columns: columns, spacing: 6) {
+                                            ForEach(groupNodes) { node in
+                                                let isSel = engine.selectedFisheyeNode?.id == node.id
+                                                let isHov = engine.hoveredFisheyeNode?.id == node.id
+                                                let highlighted = isSel || isHov
+
+                                                Button {
+                                                    if isSel {
+                                                        engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                                    } else {
+                                                        djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                                            engine.selectedFisheyeNode = node
+                                                        }
+                                                    }
+                                                } label: {
+                                                    VStack(spacing: 1) {
+                                                        Text(node.glyph)
+                                                            .font(.system(size: compact ? 16 : 18, weight: highlighted ? .bold : .semibold))
+                                                            .foregroundStyle(.primary)
+                                                        if engine.showFisheyePercentages {
+                                                            Text(node.shareText)
+                                                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                                                .foregroundStyle(node.tierColor)
+                                                                .lineLimit(1)
+                                                        }
+                                                    }
+                                                    .frame(maxWidth: .infinity)
+                                                    .frame(height: compact ? 38 : 44)
+                                                    .background(
+                                                        RoundedRectangle(cornerRadius: 8)
+                                                            .fill(node.tierColor.opacity(highlighted ? 0.34 : 0.14))
+                                                    )
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 8)
+                                                            .strokeBorder(
+                                                                highlighted ? Color.primary : node.tierColor.opacity(0.60),
+                                                                lineWidth: highlighted ? 1.8 : 1.0
+                                                            )
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                                .onHover { hovering in
+                                                    if hovering {
+                                                        engine.hoveredFisheyeNode = node
+                                                    } else if engine.hoveredFisheyeNode?.id == node.id {
+                                                        engine.hoveredFisheyeNode = nil
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                        }
+                    }
+                }
+
+                Divider().opacity(0.25)
+
+                // Master-Detail Readout Dock at Bottom of Drawer
+                oppositeHalfReadoutCardFooter(compact: compact)
+            }
+            .frame(width: sheetW, height: sheetH)
+            .background {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(reduceTransparency ? AnyShapeStyle(DJTheme.solidGlassFallbackFill(for: colorScheme)) : AnyShapeStyle(.regularMaterial))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(DJTheme.hairlineColor(for: colorScheme, baseOpacity: 0.28, highContrast: contrast == .increased), lineWidth: 1)
+                    )
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 20, x: 0, y: 8)
+            .padding(.horizontal, 8)
+            .padding(.top, topClearance)
+            .padding(.bottom, bottomInset)
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            if side != 0 { Spacer(minLength: 0) }
+        }
+    }
+
+    @ViewBuilder
+    private func oppositeHalfReadoutCardFooter(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let active = activeInspectorNode {
+                let speakTarget = active.compoundKana.isEmpty ? active.glyph : active.compoundKana
+                HStack(spacing: 6) {
+                    Text(active.compoundWord.isEmpty ? active.glyph : active.compoundWord)
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                    if !active.compoundKana.isEmpty && engine.recallMode != .hideKana {
+                        Text("【\(active.compoundKana)】")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text("\(active.tierLabel) · \(active.shareText)")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(active.tierColor.opacity(0.20)))
+                        .foregroundStyle(active.tierColor)
+                }
+
+                HStack(spacing: 6) {
+                    if engine.recallMode != .hideGloss {
+                        Text(active.compoundGloss.isEmpty ? "Tap again to re-center" : active.compoundGloss)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    SpeakerButton(text: speakTarget, variant: .compact, extraHelp: "Hear compound reading")
+                    if active.topEntryId > 0 {
+                        Button {
+                            engine.openWordEntry(entryId: active.topEntryId)
+                        } label: {
+                            Label("Word", systemImage: "book.fill")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color.accentColor))
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        engine.openKanjiDetail(codepoint: active.codepoint)
+                    } label: {
+                        Image(systemName: "character.book.closed")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        engine.openFisheye(codepoint: active.codepoint)
+                    } label: {
+                        Image(systemName: "scope")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else if let kanji = engine.activeKanji {
+                let readings = (kanji.onReadings.prefix(2) + kanji.kunReadings.prefix(1)).joined(separator: "・")
+                let speakTarget = kanji.kunReadings.first ?? kanji.onReadings.first ?? kanji.glyph
+                HStack(spacing: 6) {
+                    Text(kanji.glyph)
+                        .font(.subheadline.weight(.bold))
+                    if !readings.isEmpty && engine.recallMode != .hideKana {
+                        Text("【\(readings)】")
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    SpeakerButton(text: speakTarget, variant: .compact, extraHelp: "Hear kanji reading")
+                    Button {
+                        engine.openKanjiDetail(codepoint: kanji.codepoint)
+                    } label: {
+                        Image(systemName: "character.book.closed")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if engine.recallMode != .hideGloss {
+                    Text(kanji.meanings.isEmpty ? "Tap any kanji above to highlight & preview" : kanji.meanings)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, compact ? 7 : 9)
+    }
+
     @ViewBuilder
     private func overflowTriggerButton(side: UInt8, totalOverflow: Int, shownCount: Int, anchor: CGPoint, compact: Bool = false) -> some View {
+        let behavior = engine.fisheyeOverflowBehavior
         let isExpanded = (expandedOverflowSide == side && overflowStage > 0)
         let remaining = max(0, totalOverflow - shownCount)
         let badgeSize: CGFloat = compact ? 42 : 52
 
         Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.76)) {
-                if expandedOverflowSide != side || overflowStage == 0 {
-                    expandedOverflowSide = side
-                    overflowStage = 1
-                    overflowPinnedByTap = true
-                } else if overflowStage == 1 && remaining > 0 {
-                    overflowStage = 2
-                    overflowPinnedByTap = true
-                } else if overflowStage == 2 && remaining > 0 {
-                    overflowStage = 3
-                    overflowPinnedByTap = true
+            djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.78)) {
+                if behavior == .radialFan {
+                    if expandedOverflowSide != side || overflowStage == 0 {
+                        expandedOverflowSide = side
+                        overflowStage = 1
+                        overflowPinnedByTap = true
+                    } else if overflowStage == 1 && remaining > 0 {
+                        overflowStage = 2
+                        overflowPinnedByTap = true
+                    } else if overflowStage == 2 && remaining > 0 {
+                        overflowStage = 3
+                        overflowPinnedByTap = true
+                    } else {
+                        collapseOverflow()
+                    }
                 } else {
-                    expandedOverflowSide = nil
-                    overflowStage = 0
-                    overflowPinnedByTap = false
+                    if expandedOverflowSide == side && overflowStage > 0 {
+                        collapseOverflow()
+                    } else {
+                        expandedOverflowSide = side
+                        overflowStage = 1
+                        overflowPinnedByTap = true
+                        sectorPanOffset = .zero
+                        sectorDragBaseOffset = .zero
+                        sectorFocusPoint = nil
+                        sheetSearchQuery = ""
+                        sheetSelectedTier = nil
+                        engine.isFisheyeChromeHidden = (behavior == .boundedSector)
+                    }
                 }
             }
         } label: {
             VStack(spacing: compact ? 0 : 1) {
-                Text(!isExpanded ? "+\(totalOverflow)" : (remaining > 0 ? "+\(remaining)" : "All \(totalOverflow)"))
-                    .font(compact ? .system(size: 11, weight: .bold) : .caption.bold())
-                    .foregroundStyle(.primary)
-                Text(!isExpanded ? "more" : (remaining > 0 ? "expand" : "close"))
-                    .font(.system(size: compact ? 8.5 : 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                if behavior == .radialFan {
+                    Text(!isExpanded ? "+\(totalOverflow)" : (remaining > 0 ? "+\(remaining)" : "All \(totalOverflow)"))
+                        .font(compact ? .system(size: 11, weight: .bold) : .caption.bold())
+                        .foregroundStyle(.primary)
+                    Text(!isExpanded ? "more" : (remaining > 0 ? "expand" : "close"))
+                        .font(.system(size: compact ? 8.5 : 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(isExpanded ? "Close" : "+\(totalOverflow)")
+                        .font(compact ? .system(size: 11, weight: .bold) : .caption.bold())
+                        .foregroundStyle(.primary)
+                    Text(isExpanded ? (side == 0 ? "list" : "list") : "more")
+                        .font(.system(size: compact ? 8.5 : 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(width: badgeSize, height: badgeSize)
             .background(
@@ -3241,10 +4520,10 @@ struct FisheyeGraphView: View {
         .contentShape(Circle())
         .djAccessibleControl(
             label: isExpanded
-                ? (remaining > 0 ? "Expand \(side == 0 ? "prefix" : "suffix") overflow (\(remaining) left)" : "Collapse \(side == 0 ? "prefix" : "suffix") overflow")
+                ? (behavior == .radialFan && remaining > 0 ? "Expand \(side == 0 ? "prefix" : "suffix") overflow (\(remaining) left)" : "Close \(side == 0 ? "prefix" : "suffix") overflow")
                 : "Show \(totalOverflow) more \(side == 0 ? "prefix" : "suffix") kanji"
         )
-        .help(!isExpanded ? "Hover or tap to expand more kanji" : (remaining > 0 ? "Tap again to expand further" : "Tap to collapse"))
+        .help(isExpanded ? "Tap to close overflow view" : "Tap to explore all \(totalOverflow) more kanji (\(behavior.label))")
         .position(anchor)
         .zIndex(45)
     }
@@ -3299,13 +4578,19 @@ struct FisheyeGraphView: View {
     }
 
     private func collapseOverflow() {
-        if expandedOverflowSide != nil || overflowStage != 0 || overflowPinnedByTap {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+        if expandedOverflowSide != nil || overflowStage != 0 || overflowPinnedByTap || engine.isFisheyeChromeHidden {
+            djWithAnimation(reduceMotion, .spring(response: 0.24, dampingFraction: 0.82)) {
                 expandedOverflowSide = nil
                 overflowStage = 0
                 overflowPinnedByTap = false
                 overflowPointerPos = nil
                 hoveredOverflowPos = nil
+                sectorPanOffset = .zero
+                sectorDragBaseOffset = .zero
+                sectorFocusPoint = nil
+                sheetSearchQuery = ""
+                sheetSelectedTier = nil
+                engine.isFisheyeChromeHidden = false
             }
         }
     }
