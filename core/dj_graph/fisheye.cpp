@@ -730,14 +730,18 @@ std::vector<OwnedFisheyeNode> solve_fisheye_graph(
                 float dy_ar = (raw_y - focus_y);
                 float dist = std::sqrt(dx_ar * dx_ar + dy_ar * dy_ar);
 
-                const float lens_radius = 0.68f;
+                const float lens_radius = 0.52f;
                 if (dist < lens_radius) {
                     float u = dist / lens_radius;
                     float falloff = std::cos(u * (kPi * 0.5f));
                     float dock_curve = falloff * falloff;
-                    float mag = 1.0f + 0.54f * dock_curve;
+                    float mag = 1.0f + 0.44f * dock_curve;
 
-                    float push = 0.11f * std::sin(u * kPi) * falloff;
+                    // Suppress repulsion inside the hovered bubble's center so it
+                    // magnifies steadily under the pointer while adjacent nodes part smoothly.
+                    float dead = std::clamp((u - 0.18f) / 0.28f, 0.0f, 1.0f);
+                    float dead_smooth = dead * dead * (3.0f - 2.0f * dead);
+                    float push = 0.042f * std::sin(u * kPi) * falloff * dead_smooth;
                     if (dist > 1e-4f) {
                         n.norm_x = raw_x + ((dx_ar / dist) / ar) * push;
                         n.norm_y = raw_y + (dy_ar / dist) * push;
@@ -745,14 +749,14 @@ std::vector<OwnedFisheyeNode> solve_fisheye_graph(
                         n.norm_x = raw_x;
                         n.norm_y = raw_y;
                     }
-                    n.scale = std::min(1.65f, comm_scale * mag);
+                    n.scale = std::min(1.52f, comm_scale * mag);
                     n.opacity = 1.0f;
                 } else {
                     float far_t = std::min(1.0f, (dist - lens_radius) / 1.1f);
-                    float shrink = 1.0f - 0.18f * far_t;
+                    float shrink = 1.0f - 0.16f * far_t;
                     n.norm_x = raw_x;
                     n.norm_y = raw_y;
-                    n.scale = std::max(0.72f, comm_scale * shrink);
+                    n.scale = std::max(0.74f, comm_scale * shrink);
                     n.opacity = std::max(0.68f, 0.94f - 0.22f * far_t);
                 }
             } else {
@@ -785,10 +789,12 @@ std::vector<OwnedFisheyeNode> solve_fisheye_graph(
                 float dx = (nodes[j].norm_x - nodes[i].norm_x) * ar;
                 float dy = (nodes[j].norm_y - nodes[i].norm_y);
                 float d = std::sqrt(dx * dx + dy * dy);
-                float min_d = 0.135f * (nodes[i].scale + nodes[j].scale);
+                float min_d = 0.125f * (nodes[i].scale + nodes[j].scale);
                 if (d < min_d && d > 1e-4f) {
-                    float wi = 1.0f / (nodes[i].scale * nodes[i].scale * nodes[i].scale);
-                    float wj = 1.0f / (nodes[j].scale * nodes[j].scale * nodes[j].scale);
+                    float si2 = nodes[i].scale * nodes[i].scale;
+                    float sj2 = nodes[j].scale * nodes[j].scale;
+                    float wi = 1.0f / (si2 * si2);
+                    float wj = 1.0f / (sj2 * sj2);
                     float wsum = wi + wj;
                     float overlap = (min_d - d) * 0.75f;
                     float ux = (dx / d) / ar;

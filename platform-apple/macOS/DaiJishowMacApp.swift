@@ -214,8 +214,14 @@ struct MainWorkspaceView: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var isSearchDropdownOpen: Bool {
-        (!engine.searchResults.isEmpty || !engine.englishMatches.isEmpty)
+        (!engine.searchResults.isEmpty || !engine.englishMatches.isEmpty || engine.nameNudge != nil)
             && !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func dismissSearchDropdown() {
+        engine.searchResults = []
+        engine.englishMatches = []
+        isSearchFocused = false
     }
 
     var body: some View {
@@ -262,6 +268,13 @@ struct MainWorkspaceView: View {
                     }
 
                     if isSearchDropdownOpen && !hideWorkspaceChrome {
+                        Color.black.opacity(colorScheme == .dark ? 0.16 : 0.05)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                dismissSearchDropdown()
+                            }
+
                         searchResultsDropdown(availableWidth: currentWidth)
                     }
                 }
@@ -299,6 +312,17 @@ struct MainWorkspaceView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .preferredColorScheme(engine.appearanceMode.colorScheme)
+        .onChange(of: engine.includeNames) { _, _ in
+            engine.performSearch()
+            engine.invalidateFisheyeSnapshots()
+            if engine.activeScreen == .fisheye, let cp = engine.activeKanji?.codepoint {
+                engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: 1.85)
+            } else if engine.activeScreen == .kanjiDetail {
+                engine.refreshActiveKanjiDetail()
+            } else if engine.activeScreen == .wordCosmos {
+                engine.sampleWordCosmos(includeNames: engine.includeNames)
+            }
+        }
         #if os(macOS)
         .background(WindowFrameAccessor())
         .onAppear {
@@ -378,9 +402,10 @@ struct MainWorkspaceView: View {
 
     @ViewBuilder
     private func frostedTopBar(availableWidth: CGFloat, highContrast: Bool) -> some View {
-        let navCompact = availableWidth < 1040
-        let showRecallSegmented = availableWidth >= 1120
-        let maxRecentKanji = availableWidth >= 1420 ? 5 : (availableWidth >= 1260 ? 4 : (availableWidth >= 1000 ? 3 : 2))
+        let navCompact = availableWidth < 1180
+        let hideNamesLabel = availableWidth < 900
+        let showRecallSegmented = availableWidth >= 1220
+        let maxRecentKanji = availableWidth >= 1420 ? 5 : (availableWidth >= 1260 ? 4 : (availableWidth >= 1020 ? 3 : 2))
         let showSearchPrefixBadge = availableWidth >= 960 || !engine.searchQuery.isEmpty
         let searchPlaceholder = availableWidth >= 1380
             ? "Search Kanji, Kana, Romaji (⌘F)..."
@@ -540,156 +565,183 @@ struct MainWorkspaceView: View {
                     .help("Search by kanji, kana, romaji, or English — results appear live; use ↑/↓ and Enter to open.")
                 }
 
-                // Screen switcher pills with visible text labels
-                HStack(spacing: 3) {
-                    navScreenButton(
-                        title: "Fisheye",
-                        systemImage: "circle.hexagongrid.fill",
-                        isActive: engine.activeScreen == .fisheye,
-                        compact: navCompact,
-                        highContrast: highContrast,
-                        help: "Open the Kanji Fisheye compound explorer (⌘⇧F)",
-                        action: {
-                            let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
-                            engine.openFisheye(codepoint: cp)
-                        }
-                    )
-
-                    navScreenButton(
-                        title: "Kanji Index",
-                        systemImage: "character.book.closed.fill",
-                        isActive: engine.activeScreen == .kanjiLookup,
-                        compact: navCompact,
-                        highContrast: highContrast,
-                        help: "Open the Kanji Index — browse kanji by stroke count, radical, or reading (⌘⇧K)",
-                        action: { engine.openKanjiLookup() }
-                    )
-
-                    navScreenButton(
-                        title: "Radicals",
-                        systemImage: "puzzlepiece.extension.fill",
-                        isActive: engine.activeScreen == .radicalBuilder,
-                        compact: navCompact,
-                        highContrast: highContrast,
-                        help: "Open the Radical Builder — assemble kanji from their component radicals (⌘⇧R)",
-                        action: { engine.openRadicalBuilder() }
-                    )
-
-                    navScreenButton(
-                        title: "Word Cloud",
-                        systemImage: "sparkles",
-                        isActive: engine.activeScreen == .wordCosmos,
-                        compact: navCompact,
-                        highContrast: highContrast,
-                        help: "Open the Word Cloud — a randomized prevalence bubble cloud (⌘⇧W)",
-                        action: { engine.openWordCosmos() }
-                    )
-
-                    navScreenButton(
-                        title: "Compounds",
-                        systemImage: "square.split.2x2.fill",
-                        isActive: engine.activeScreen == .compoundKanji,
-                        compact: navCompact,
-                        highContrast: highContrast,
-                        help: "Open the Compound Kanji screen — decompose a word into its kanji, inspect each part's readings & meaning, and see how the compound reading assembles from them (⌘⇧D)",
-                        action: { engine.openCompoundKanji() }
-                    )
-
-                    Button {
-                        engine.openStudyLibrary()
-                    } label: {
-                        let isActive = engine.activeScreen == .studyLibrary
-                        HStack(spacing: 4) {
-                            Image(systemName: "star.square.on.square.fill")
-                            if !navCompact {
-                                Text("Decks")
+                // Screen switcher pills (horizontally scrollable when constrained so trailing controls never clip)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 3) {
+                        navScreenButton(
+                            title: "Fisheye",
+                            systemImage: "circle.hexagongrid.fill",
+                            isActive: engine.activeScreen == .fisheye,
+                            compact: navCompact,
+                            highContrast: highContrast,
+                            help: "Open the Kanji Fisheye compound explorer (⌘⇧F)",
+                            action: {
+                                let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                                engine.openFisheye(codepoint: cp)
                             }
-                            if engine.studyStore.totalSavedCount > 0 {
-                                Text("\(engine.studyStore.totalSavedCount)")
-                                    .font(.caption2.monospacedDigit().weight(.bold))
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1)
-                                    .background(
-                                        Capsule().fill(
-                                            isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.14)
-                                        )
-                                    )
-                            }
-                        }
-                        .font(.caption.weight(isActive ? .semibold : .medium))
-                        .lineLimit(1)
-                        .foregroundStyle(isActive ? .white : .primary)
-                        .padding(.horizontal, navCompact ? 7 : 8)
-                        .frame(height: 26)
-                        .background(Capsule().fill(isActive ? Color.accentColor : pillFill))
-                        .overlay(
-                            Capsule().strokeBorder(
-                                isActive ? Color.accentColor.opacity(0.45) : pillBorder,
-                                lineWidth: highContrast ? 1.25 : 1
-                            )
                         )
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Open Saved Study Decks & Flashcard Export (⌘⇧L)")
-                    .djAccessibleControl(
-                        label: "Study Decks",
-                        hint: "Open Saved Study Decks & Flashcard Export (⌘⇧L)",
-                        value: "\(engine.studyStore.totalSavedCount) saved",
-                        selected: engine.activeScreen == .studyLibrary
-                    )
-                }
-                .fixedSize()
 
-                // Proper Names toggle with explicit visible "Names" label
-                HStack(spacing: 4) {
+                        navScreenButton(
+                            title: "Kanji Index",
+                            systemImage: "character.book.closed.fill",
+                            isActive: engine.activeScreen == .kanjiLookup,
+                            compact: navCompact,
+                            highContrast: highContrast,
+                            help: "Open the Kanji Index — browse kanji by stroke count, radical, or reading (⌘⇧K)",
+                            action: { engine.openKanjiLookup() }
+                        )
+
+                        navScreenButton(
+                            title: "Radicals",
+                            systemImage: "puzzlepiece.extension.fill",
+                            isActive: engine.activeScreen == .radicalBuilder,
+                            compact: navCompact,
+                            highContrast: highContrast,
+                            help: "Open the Radical Builder — assemble kanji from their component radicals (⌘⇧R)",
+                            action: { engine.openRadicalBuilder() }
+                        )
+
+                        navScreenButton(
+                            title: "Word Cloud",
+                            systemImage: "sparkles",
+                            isActive: engine.activeScreen == .wordCosmos,
+                            compact: navCompact,
+                            highContrast: highContrast,
+                            help: "Open the Word Cloud — a randomized prevalence bubble cloud (⌘⇧W)",
+                            action: { engine.openWordCosmos() }
+                        )
+
+                        navScreenButton(
+                            title: "Compounds",
+                            systemImage: "square.split.2x2.fill",
+                            isActive: engine.activeScreen == .compoundKanji,
+                            compact: navCompact,
+                            highContrast: highContrast,
+                            help: "Open the Compound Kanji screen — decompose a word into its kanji, inspect each part's readings & meaning, and see how the compound reading assembles from them (⌘⇧D)",
+                            action: { engine.openCompoundKanji() }
+                        )
+
+                        Button {
+                            engine.openStudyLibrary()
+                        } label: {
+                            let isActive = engine.activeScreen == .studyLibrary
+                            HStack(spacing: 4) {
+                                Image(systemName: "star.square.on.square.fill")
+                                if !navCompact {
+                                    Text("Decks")
+                                }
+                                if engine.studyStore.totalSavedCount > 0 {
+                                    Text("\(engine.studyStore.totalSavedCount)")
+                                        .font(.caption2.monospacedDigit().weight(.bold))
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(
+                                            Capsule().fill(
+                                                isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.14)
+                                            )
+                                        )
+                                }
+                            }
+                            .font(.caption.weight(isActive ? .semibold : .medium))
+                            .lineLimit(1)
+                            .foregroundStyle(isActive ? .white : .primary)
+                            .padding(.horizontal, navCompact ? 7 : 8)
+                            .frame(height: 26)
+                            .background(Capsule().fill(isActive ? Color.accentColor : pillFill))
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    isActive ? Color.accentColor.opacity(0.45) : pillBorder,
+                                    lineWidth: highContrast ? 1.25 : 1
+                                )
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open Saved Study Decks & Flashcard Export (⌘⇧L)")
+                        .djAccessibleControl(
+                            label: "Study Decks",
+                            hint: "Open Saved Study Decks & Flashcard Export (⌘⇧L)",
+                            value: "\(engine.studyStore.totalSavedCount) saved",
+                            selected: engine.activeScreen == .studyLibrary
+                        )
+                    }
+                    .fixedSize()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Proper Names toggle (compact capsule when narrow, switch when spacious)
+                if hideNamesLabel {
                     Button {
                         engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
                     } label: {
-                        Text("Names")
+                        Image(systemName: engine.includeNames ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(engine.includeNames ? Color.accentColor : .primary)
+                            .padding(.horizontal, 8)
+                            .frame(height: 26)
+                            .background(
+                                Capsule().fill(
+                                    engine.namesToggleFlash
+                                        ? Color.accentColor.opacity(0.28)
+                                        : (engine.includeNames ? Color.accentColor.opacity(0.15) : pillFill)
+                                )
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    engine.includeNames ? Color.accentColor.opacity(0.45) : pillBorder,
+                                    lineWidth: highContrast ? 1.25 : 1
+                                )
+                            )
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
                     }
                     .buttonStyle(.plain)
-
-                    Toggle(isOn: Binding(
-                        get: { engine.includeNames },
-                        set: { engine.setNamesIncluded($0, userInitiated: true) }
-                    )) {
-                        EmptyView()
-                    }
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                }
-                .padding(.horizontal, 7)
-                .frame(height: 26)
-                .background(
-                    Capsule().fill(
-                        engine.namesToggleFlash
-                            ? Color.accentColor.opacity(0.28)
-                            : pillFill
+                    .fixedSize()
+                    .help("Include proper names (人名) in search and related-word lists.")
+                    .djAccessibleControl(
+                        label: "Include Proper Names",
+                        hint: "Include proper names in search and related-word lists",
+                        value: engine.includeNames ? "On" : "Off",
+                        selected: engine.includeNames
                     )
-                )
-                .overlay(Capsule().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
-                .fixedSize()
-                .help("Include proper names (人名) in search and related-word lists. Auto-turned on when a proper name is the best match for your search — the toggle flashes and you can undo it from the results.")
-                .djAccessibleControl(
-                    label: "Include Proper Names",
-                    hint: "Include proper names in search and related-word lists",
-                    value: engine.includeNames ? "On" : "Off"
-                )
-                .onChange(of: engine.includeNames) { _, _ in
-                    engine.performSearch()
-                    engine.invalidateFisheyeSnapshots()
-                    if engine.activeScreen == .fisheye, let cp = engine.activeKanji?.codepoint {
-                        engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: 1.85)
-                    } else if engine.activeScreen == .kanjiDetail {
-                        engine.refreshActiveKanjiDetail()
-                    } else if engine.activeScreen == .wordCosmos {
-                        engine.sampleWordCosmos(includeNames: engine.includeNames)
+                } else {
+                    HStack(spacing: 4) {
+                        Button {
+                            engine.setNamesIncluded(!engine.includeNames, userInitiated: true)
+                        } label: {
+                            Text("Names")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(.plain)
+
+                        Toggle(isOn: Binding(
+                            get: { engine.includeNames },
+                            set: { engine.setNamesIncluded($0, userInitiated: true) }
+                        )) {
+                            EmptyView()
+                        }
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
                     }
+                    .padding(.horizontal, 7)
+                    .frame(height: 26)
+                    .background(
+                        Capsule().fill(
+                            engine.namesToggleFlash
+                                ? Color.accentColor.opacity(0.28)
+                                : pillFill
+                        )
+                    )
+                    .overlay(Capsule().strokeBorder(pillBorder, lineWidth: highContrast ? 1.25 : 1))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: engine.namesToggleFlash)
+                    .fixedSize()
+                    .help("Include proper names (人名) in search and related-word lists. Auto-turned on when a proper name is the best match for your search — the toggle flashes and you can undo it from the results.")
+                    .djAccessibleControl(
+                        label: "Include Proper Names",
+                        hint: "Include proper names in search and related-word lists",
+                        value: engine.includeNames ? "On" : "Off"
+                    )
                 }
 
                 // Recall mode picker
@@ -834,7 +886,7 @@ struct MainWorkspaceView: View {
                         }
                         filterChipRow
                         Divider().opacity(0.4)
-                        resultsBody
+                        resultsBody(availableWidth: availableWidth)
                     }
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: engine.nameNudge?.id)
                 }
@@ -884,9 +936,13 @@ struct MainWorkspaceView: View {
 
                 if nudge.autoEnabled {
                     Button("Undo") { engine.undoNamesAutoEnable() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .help("Turn Names back off")
                 } else {
                     Button("Turn on Names") { engine.turnOnNamesFromNudge() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
                         .help("Include proper names so \(nudge.hit.displayHeadword) shows")
                 }
 
@@ -916,11 +972,11 @@ struct MainWorkspaceView: View {
     /// column rather than stacked beneath — the card widens to fit so neither
     /// column is cramped.
     @ViewBuilder
-    private var resultsBody: some View {
+    private func resultsBody(availableWidth: CGFloat) -> some View {
         if engine.englishMatches.isEmpty {
             mainResultsColumn
                 .frame(maxWidth: 640, maxHeight: 420)
-        } else {
+        } else if availableWidth >= 860 {
             HStack(alignment: .top, spacing: 0) {
                 mainResultsColumn
                     .frame(maxWidth: .infinity, maxHeight: 420)
@@ -929,6 +985,15 @@ struct MainWorkspaceView: View {
                     .frame(maxWidth: 300, maxHeight: 420)
             }
             .frame(maxWidth: 920, maxHeight: 420)
+        } else {
+            VStack(spacing: 0) {
+                mainResultsColumn
+                    .frame(maxWidth: 640, maxHeight: 260)
+                Divider().opacity(0.5)
+                englishResultsColumn
+                    .frame(maxWidth: 640, maxHeight: 190)
+            }
+            .frame(maxWidth: 640)
         }
     }
 

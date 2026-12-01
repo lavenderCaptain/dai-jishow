@@ -628,6 +628,19 @@ TEST(capi_engine_wraps_db_and_fisheye_cleanly) {
     CHECK_EQ(nodes[0].codepoint, 0x672Cu);
     CHECK_EQ_STR(nodes[0].compound_word, "日本");
 
+    // Focusing slightly off-center of a bubble must magnify in place without
+    // pushing the bubble away from the pointer.
+    const float rest_x = nodes[0].norm_x;
+    const float rest_y = nodes[0].norm_y;
+    const float rest_scale = nodes[0].scale;
+    nnodes = dj_graph_solve_fisheye(
+        &eng, 0x65E5, DJ_EDGE_COMPOUNDS, false, true, rest_x + 0.025f, rest_y + 0.020f, 1.5f, 12,
+        &left_ov, &right_ov, &nodes);
+    CHECK_EQ(nnodes, 1u);
+    CHECK(nodes[0].scale > rest_scale);
+    CHECK(std::fabs(nodes[0].norm_x - rest_x) < 0.005f);
+    CHECK(std::fabs(nodes[0].norm_y - rest_y) < 0.005f);
+
     // Clear eng.db before stack destructor (DbFixture closes fx.db)
     eng.db = nullptr;
 }

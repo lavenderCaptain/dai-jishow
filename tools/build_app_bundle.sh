@@ -42,9 +42,9 @@ APP_DIR="$BUILD_DIR/$APP_NAME.app"
 # for App Store compatibility.
 capture_version() {
   local tag
-  tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  tag="$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)"
   if [[ -z "$tag" ]]; then
-    tag="0.2.0"                       # no git tags at all — sane default
+    tag="0.3.0"                       # no git tags at all — sane default
   fi
   tag="${tag#v}"                    # drop the conventional leading "v"
   if [[ "$tag" == *-* ]]; then
@@ -66,7 +66,7 @@ capture_version() {
   elif [[ "$PLIST_SHORT_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
     PLIST_SHORT_VERSION="${PLIST_SHORT_VERSION}.0"
   elif [[ -z "$PLIST_SHORT_VERSION" ]]; then
-    PLIST_SHORT_VERSION="0.2.0"
+    PLIST_SHORT_VERSION="0.3.0"
   fi
   PLIST_BUILD_VERSION="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 }

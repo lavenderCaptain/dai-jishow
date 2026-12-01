@@ -1060,6 +1060,9 @@ struct FisheyeGraphView: View {
     @State private var sectorFocusPoint: CGPoint?
     @State private var isDraggingSectorScrollbar: Bool = false
     @State private var isHoveringSectorScrollbar: Bool = false
+    @State private var isHoveringBoundedSector: Bool = false
+    @State private var sectorMaxPanUp: CGFloat = 0
+    @State private var sectorScrollMonitor: Any?
     @State private var sectorScrollbarAnchorProgress: CGFloat?
     @State private var sheetSelectedTier: UInt8?
     @State private var leftOrbitPage: Int = 0
@@ -1744,14 +1747,24 @@ struct FisheyeGraphView: View {
                         Spacer()
 
                         if !isDockedSheetOpen {
+                            let bottomClearance: CGFloat = {
+                                if w < 700 { return 14 }
+                                if behavior == .orbitPaging && (leftRegularPages > 1 || rightRegularPages > 1) && w < 1140 {
+                                    return 168
+                                }
+                                if (engine.leftOverflowCount > 0 || engine.rightOverflowCount > 0) && w < 920 {
+                                    return 94
+                                }
+                                return 84
+                            }()
                             #if os(macOS)
-                            landscapeInspectorCard(compactInspector: w < 700)
+                            landscapeInspectorCard(compactInspector: w < 700, horizontalPadding: bottomClearance)
                             #else
                             if isShortLandscape {
                                 shortLandscapeFloatingInspector()
                                     .animation(.spring(response: 0.24, dampingFraction: 0.82), value: activeInspectorNode?.id)
                             } else {
-                                landscapeInspectorCard(compactInspector: w < 700)
+                                landscapeInspectorCard(compactInspector: w < 700, horizontalPadding: bottomClearance)
                             }
                             #endif
                         }
@@ -1823,15 +1836,17 @@ struct FisheyeGraphView: View {
                         }
                         #endif
 
-                        let fx = Float((loc.x - cx) / max(1.0, w * 0.5))
-                        let fy = Float((loc.y - cy) / max(1.0, h * 0.5))
+                        let activeSpanX = (loc.x < cx) ? leftSpanX : rightSpanX
+                        let fx = Float((loc.x - cx) / max(1.0, activeSpanX))
+                        let fy = Float((loc.y - cy) / max(1.0, spanY))
                         focusPoint = loc
                         engine.solveFisheye(center: cp, hasFocus: true, focusX: fx, focusY: fy, aspectRatio: aspectRatio, animated: false)
 
                         var bestNode: FisheyeNode?
                         var bestDist: CGFloat = .greatestFiniteMagnitude
                         for item in orbitItems {
-                            let bx = cx + item.normX * spanX
+                            let itemSpanX = (item.node.side == 0) ? leftSpanX : rightSpanX
+                            let bx = cx + item.normX * itemSpanX
                             let by = cy + item.normY * spanY
                             let d = hypot(loc.x - bx, loc.y - by)
                             let hitRadius = max(36.0, (nodeDiameter * item.scale) * 0.78)
@@ -1970,9 +1985,10 @@ struct FisheyeGraphView: View {
                     }
                     #endif
 
-                    let fx = Float((loc.x - cx) / max(1.0, w * 0.5))
-                    let fy = Float((loc.y - cy) / max(1.0, h * 0.5))
-                    let nearCenter = hypot(Double(fx * aspectRatio), Double(fy)) < 0.12
+                    let activeSpanX = (loc.x < cx) ? leftSpanX : rightSpanX
+                    let fx = Float((loc.x - cx) / max(1.0, activeSpanX))
+                    let fy = Float((loc.y - cy) / max(1.0, spanY))
+                    let nearCenter = hypot(loc.x - cx, loc.y - cy) < (centerDiameter * 0.54)
 
                     if nearCenter {
                         engine.hoveredFisheyeNode = nil
@@ -1988,10 +2004,12 @@ struct FisheyeGraphView: View {
                         var bestNode: FisheyeNode?
                         var bestDist: CGFloat = .greatestFiniteMagnitude
                         for item in orbitItems {
-                            let bx = cx + item.normX * spanX
+                            let itemSpanX = (item.node.side == 0) ? leftSpanX : rightSpanX
+                            let bx = cx + item.normX * itemSpanX
                             let by = cy + item.normY * spanY
                             let d = hypot(loc.x - bx, loc.y - by)
-                            let hitRadius = (nodeDiameter * item.scale) * 0.60
+                            let isAlreadyHov = (engine.hoveredFisheyeNode?.id == item.node.id)
+                            let hitRadius = (nodeDiameter * item.scale) * 0.62 + (isAlreadyHov ? 6.0 : 0.0)
                             if d <= hitRadius && d < bestDist {
                                 bestDist = d
                                 bestNode = item.node
@@ -2041,7 +2059,20 @@ struct FisheyeGraphView: View {
                 rightOrbitPage = 0
                 collapseOverflow()
             }
+            .onKeyPress(.escape) {
+                if isAnyExpanded {
+                    collapseOverflow()
+                    return .handled
+                }
+                return .ignored
+            }
             .onDisappear {
+                #if os(macOS)
+                if let monitor = sectorScrollMonitor {
+                    NSEvent.removeMonitor(monitor)
+                    sectorScrollMonitor = nil
+                }
+                #endif
                 if engine.isFisheyeChromeHidden {
                     engine.isFisheyeChromeHidden = false
                 }
@@ -2436,7 +2467,7 @@ struct FisheyeGraphView: View {
     }
 
     @ViewBuilder
-    private func landscapeInspectorCard(compactInspector: Bool) -> some View {
+    private func landscapeInspectorCard(compactInspector: Bool, horizontalPadding: CGFloat = 84) -> some View {
         HStack(alignment: .bottom, spacing: 14) {
             Spacer(minLength: 0)
 
@@ -2560,7 +2591,7 @@ struct FisheyeGraphView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, compactInspector ? 14 : 84)
+        .padding(.horizontal, horizontalPadding)
         .padding(.bottom, 16)
     }
 
@@ -4487,13 +4518,14 @@ struct FisheyeGraphView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { portraitOverflowSheetSide = nil }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 520)
+        .frame(minWidth: 500, idealWidth: 560, minHeight: 520, idealHeight: 640)
         #endif
         .presentationDetents([.medium, .large])
     }
@@ -4939,8 +4971,10 @@ struct FisheyeGraphView: View {
                                     let u = dist / lensR
                                     let falloff = cos(u * .pi * 0.5)
                                     let dome = falloff * falloff
-                                    let mag = min(1.46, edgeScale * (1.0 + 0.52 * dome)) * tierBoost
-                                    let push = 11.0 * sin(u * .pi) * falloff
+                                    let mag = min(1.44, edgeScale * (1.0 + 0.48 * dome)) * tierBoost
+                                    let dead = min(1.0, max(0.0, (u - 0.16) / 0.28))
+                                    let deadSmooth = dead * dead * (3.0 - 2.0 * dead)
+                                    let push = 6.0 * sin(u * .pi) * falloff * deadSmooth
                                     let px = dist > 0.5 ? baseX + (dx / dist) * push : baseX
                                     let py = dist > 0.5 ? rawY + (dy / dist) * push : rawY
                                     return (CGPoint(x: px, y: py), mag, 1.0)
@@ -5166,7 +5200,43 @@ struct FisheyeGraphView: View {
                     .stroke(Color.cyan.opacity(0.45), lineWidth: 1.2)
             )
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.16), radius: 18, x: 0, y: 8)
+            .onHover { hovering in
+                isHoveringBoundedSector = hovering
+            }
             .position(x: sectorCenterX, y: sectorCenterY)
+            #if os(macOS)
+            .onAppear {
+                sectorMaxPanUp = maxPanUp
+                if sectorScrollMonitor == nil {
+                    sectorScrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                        guard expandedOverflowSide != nil,
+                              overflowStage > 0,
+                              engine.fisheyeOverflowBehavior == .boundedSector,
+                              isHoveringBoundedSector,
+                              sectorMaxPanUp > 0 else { return event }
+                        let stepScale: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 18.0
+                        let nextY = min(0, max(-sectorMaxPanUp, sectorPanOffset.height + event.scrollingDeltaY * stepScale))
+                        sectorPanOffset = CGSize(width: 0, height: nextY)
+                        sectorDragBaseOffset = sectorPanOffset
+                        return nil
+                    }
+                }
+            }
+            .onChange(of: maxPanUp) { _, newMax in
+                sectorMaxPanUp = newMax
+                if sectorPanOffset.height < -newMax {
+                    sectorPanOffset = CGSize(width: 0, height: -newMax)
+                    sectorDragBaseOffset = sectorPanOffset
+                }
+            }
+            .onDisappear {
+                isHoveringBoundedSector = false
+                if let monitor = sectorScrollMonitor {
+                    NSEvent.removeMonitor(monitor)
+                    sectorScrollMonitor = nil
+                }
+            }
+            #endif
 
             // Docked readout card on opposite (dimmed) half
             oppositeHalfReadoutCard(width: oppW, onClose: collapseOverflow)
@@ -6151,6 +6221,7 @@ struct FisheyeGraphView: View {
                 sectorFocusPoint = nil
                 isDraggingSectorScrollbar = false
                 isHoveringSectorScrollbar = false
+                isHoveringBoundedSector = false
                 sectorScrollbarAnchorProgress = nil
                 sheetSelectedTier = nil
                 engine.isFisheyeChromeHidden = false
