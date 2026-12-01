@@ -1059,7 +1059,6 @@ struct FisheyeGraphView: View {
     @State private var isDraggingSectorScrollbar: Bool = false
     @State private var isHoveringSectorScrollbar: Bool = false
     @State private var sectorScrollbarAnchorProgress: CGFloat?
-    @State private var sheetSearchQuery: String = ""
     @State private var sheetSelectedTier: UInt8?
     @State private var leftOrbitPage: Int = 0
     @State private var rightOrbitPage: Int = 0
@@ -5384,18 +5383,10 @@ struct FisheyeGraphView: View {
         let sheetW = isNarrowPortrait ? min(300, max(226, w * 0.58)) : min(460, max(230, w * 0.48))
         let bottomInset: CGFloat = compact ? 8 : 14
         let sheetH = max(200, h - topClearance - bottomInset)
-        let query = sheetSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        let filteredNodes: [FisheyeNode] = query.isEmpty ? nodes : nodes.filter { node in
-            node.glyph.lowercased().contains(query)
-            || node.compoundWord.lowercased().contains(query)
-            || node.compoundKana.lowercased().contains(query)
-            || node.compoundGloss.lowercased().contains(query)
-        }
 
         let tierOrder: [UInt8] = [0, 1, 2, 3]
         let tiers: [(UInt8, String, Color, [FisheyeNode])] = tierOrder.compactMap { tier in
-            let matches = filteredNodes.filter { $0.commonalityTier == tier }
+            let matches = nodes.filter { $0.commonalityTier == tier }
             guard !matches.isEmpty else { return nil }
             return (tier, matches[0].tierLabel, matches[0].tierColor, matches)
         }
@@ -5469,44 +5460,12 @@ struct FisheyeGraphView: View {
                         .padding(.bottom, 6)
                     }
 
-                    // Search field
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        TextField("Search \(nodes.count) kanji...", text: $sheetSearchQuery)
-                            .textFieldStyle(.plain)
-                            .font(.caption)
-                            .autocorrectionDisabled()
-                            #if !os(macOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                        if !sheetSearchQuery.isEmpty {
-                            Button {
-                                sheetSearchQuery = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, compact ? 6 : 7)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(Color.primary.opacity(0.08))
-                    )
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-
                     Divider().opacity(0.25)
 
                     // Tier-grouped kanji grid
                     ScrollView {
                         if tiers.isEmpty {
-                            Text("No matching kanji")
+                            Text("No kanji")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
@@ -5965,18 +5924,10 @@ struct FisheyeGraphView: View {
         let isPadPortrait = w >= 600
         let sheetW: CGFloat = max(240, w - 16)
         let sheetH: CGFloat = max(240, (h - topClearance) * 0.56)
-        let query = sheetSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        let filteredNodes: [FisheyeNode] = query.isEmpty ? nodes : nodes.filter { node in
-            node.glyph.lowercased().contains(query)
-            || node.compoundWord.lowercased().contains(query)
-            || node.compoundKana.lowercased().contains(query)
-            || node.compoundGloss.lowercased().contains(query)
-        }
 
         let tierOrder: [UInt8] = [0, 1, 2, 3]
         let tiers: [(UInt8, String, Color, [FisheyeNode])] = tierOrder.compactMap { tier in
-            let matches = filteredNodes.filter { $0.commonalityTier == tier }
+            let matches = nodes.filter { $0.commonalityTier == tier }
             guard !matches.isEmpty else { return nil }
             return (tier, matches[0].tierLabel, matches[0].tierColor, matches)
         }
@@ -6042,39 +5993,11 @@ struct FisheyeGraphView: View {
                         .padding(.bottom, 6)
                     }
 
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        TextField("Search \(nodes.count) kanji...", text: $sheetSearchQuery)
-                            .textFieldStyle(.plain)
-                            .font(.caption)
-                            .autocorrectionDisabled()
-                            #if !os(macOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                        if !sheetSearchQuery.isEmpty {
-                            Button {
-                                sheetSearchQuery = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.08)))
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 6)
-
                     Divider().opacity(0.25)
 
                     ScrollView {
                         if tiers.isEmpty {
-                            Text("No matching kanji")
+                            Text("No kanji")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
@@ -6197,7 +6120,6 @@ struct FisheyeGraphView: View {
                         isDraggingSectorScrollbar = false
                         isHoveringSectorScrollbar = false
                         sectorScrollbarAnchorProgress = nil
-                        sheetSearchQuery = ""
                         sheetSelectedTier = nil
                         engine.isFisheyeChromeHidden = (behavior == .boundedSector)
                     }
@@ -6324,7 +6246,6 @@ struct FisheyeGraphView: View {
                 isDraggingSectorScrollbar = false
                 isHoveringSectorScrollbar = false
                 sectorScrollbarAnchorProgress = nil
-                sheetSearchQuery = ""
                 sheetSelectedTier = nil
                 engine.isFisheyeChromeHidden = false
             }
