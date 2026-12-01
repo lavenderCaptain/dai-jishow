@@ -4614,7 +4614,6 @@ struct FisheyeGraphView: View {
     @ViewBuilder
     private func orbitPageArcOverlay(side: UInt8, page: Int, totalPages: Int, cx: CGFloat, cy: CGFloat, spanX: CGFloat, spanY: CGFloat) -> some View {
         let dirX: CGFloat = (side == 0) ? -1.0 : 1.0
-        let arcR = min(spanX, spanY * 1.15)
         let dotCount = min(totalPages, 9)
 
         ZStack {
@@ -4653,7 +4652,7 @@ struct FisheyeGraphView: View {
                     .position(x: px, y: py)
             }
         }
-        .frame(maxWidth: max(1, arcR * 2.5), maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
     }
 
