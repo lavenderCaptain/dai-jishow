@@ -1044,7 +1044,7 @@ struct FisheyeGraphView: View {
     @State private var hoveredOverflowPos: CGPoint?
     @State private var peekCenterGloss: Bool = false
     @State private var controlsHeight: CGFloat = 46
-    @State private var portraitControlsHeight: CGFloat = 68
+    @State private var portraitControlsHeight: CGFloat = 34
     @State private var portraitScrubSide: UInt8?
     @State private var portraitScrubProgress: CGFloat = 0
     @State private var portraitScrubSigned: CGFloat?
@@ -3558,109 +3558,35 @@ struct FisheyeGraphView: View {
         }()
 
         DJGlassContainer(spacing: 8) {
-            VStack(spacing: isPadPortrait ? 8 : 6) {
-                HStack(spacing: isPadPortrait ? 10 : 6) {
-                    Picker("Graph Mode", selection: $engine.fisheyeMode) {
-                        Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
-                        Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
-                        Text("Components").tag(DJ_EDGE_COMPONENTS)
+            HStack(spacing: isPadPortrait ? 10 : 6) {
+                Picker("Graph Mode", selection: $engine.fisheyeMode) {
+                    Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
+                    Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
+                    Text("Components").tag(DJ_EDGE_COMPONENTS)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("Graph Mode")
+                .onChange(of: engine.fisheyeMode) { _, _ in
+                    portraitScrubSide = nil
+                    portraitScrubSigned = nil
+                    trackpadStartSigned = nil
+                    if let cp = engine.activeKanji?.codepoint {
+                        engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityLabel("Graph Mode")
-                    .onChange(of: engine.fisheyeMode) { _, _ in
-                        portraitScrubSide = nil
-                        portraitScrubSigned = nil
-                        trackpadStartSigned = nil
-                        if let cp = engine.activeKanji?.codepoint {
-                            engine.solveFisheye(center: cp, hasFocus: false, focusX: 0, focusY: 0, aspectRatio: aspectRatio)
-                        }
-                    }
-
-                    if let kanji = engine.activeKanji {
-                        BookmarkDeckControl(
-                            engine: engine,
-                            studyStore: engine.studyStore,
-                            item: engine.studyItem(for: kanji),
-                            compact: true
-                        )
-                    }
-
-                    Menu {
-                        Section("Portrait Layout") {
-                            ForEach(FisheyePortraitLayout.allCases) { layout in
-                                Button {
-                                    djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
-                                        engine.fisheyePortraitLayout = layout
-                                    }
-                                } label: {
-                                    Label(
-                                        layout.label,
-                                        systemImage: engine.fisheyePortraitLayout == layout ? "checkmark" : layout.symbolName
-                                    )
-                                }
-                            }
-                        }
-
-                        Section("Graph Options") {
-                            ForEach(countPresets, id: \.self) { count in
-                                Button {
-                                    setFisheyeMaxPerSide(count, aspectRatio: aspectRatio)
-                                } label: {
-                                    Label(
-                                        "Top \(count) per side",
-                                        systemImage: engine.maxFisheyePerSide == count ? "checkmark" : "circle"
-                                    )
-                                }
-                            }
-
-                            Button {
-                                engine.showFisheyePercentages.toggle()
-                            } label: {
-                                Label(
-                                    "% Share Labels",
-                                    systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
-                                )
-                            }
-                        }
-
-                        Section("Overflow Behavior") {
-                            ForEach(FisheyeOverflowBehavior.allCases) { behavior in
-                                Button {
-                                    engine.fisheyeOverflowBehavior = behavior
-                                } label: {
-                                    Label(
-                                        behavior.label,
-                                        systemImage: engine.fisheyeOverflowBehavior == behavior ? "checkmark" : behavior.symbolName
-                                    )
-                                }
-                            }
-                        }
-
-                        Section("Kanji Tier Colors") {
-                            Label("Core (Rank ≤ 2,500)", systemImage: "circle.fill")
-                                .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
-                            Label("Jōyō (Rank ≤ 12,000)", systemImage: "circle.fill")
-                                .tint(Color(red: 0.20, green: 0.83, blue: 0.60))
-                            Label("Literary (Rank > 12,000)", systemImage: "circle.fill")
-                                .tint(Color(red: 0.98, green: 0.75, blue: 0.14))
-                            Label("Kyūjitai / Legacy", systemImage: "circle.fill")
-                                .tint(Color(red: 0.65, green: 0.55, blue: 0.98))
-                        }
-                    } label: {
-                        Image(systemName: "line.3.horizontal.decrease.circle")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 30, height: 28)
-                            .djGlassCapsule(interactive: true)
-                    }
-                    .djBorderlessMenu()
-                    .fixedSize()
-                    .djAccessibleControl(label: "Fisheye options and legend")
                 }
 
-                // Quick-access chips: Portrait Layout, Top N per side, Overflow Behavior, % Share
-                WrappingHStack(alignment: .center, horizontalSpacing: isPadPortrait ? 8 : 5, verticalSpacing: 5) {
-                    Menu {
+                if let kanji = engine.activeKanji {
+                    BookmarkDeckControl(
+                        engine: engine,
+                        studyStore: engine.studyStore,
+                        item: engine.studyItem(for: kanji),
+                        compact: true
+                    )
+                }
+
+                Menu {
+                    Section("Portrait Layout") {
                         ForEach(FisheyePortraitLayout.allCases) { layout in
                             Button {
                                 djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
@@ -3673,19 +3599,9 @@ struct FisheyeGraphView: View {
                                 )
                             }
                         }
-                    } label: {
-                        Label(engine.fisheyePortraitLayout.shortLabel, systemImage: engine.fisheyePortraitLayout.symbolName)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .djGlassCapsule(interactive: true)
                     }
-                    .djBorderlessMenu()
-                    .fixedSize()
-                    .djAccessibleControl(label: "Portrait layout", value: engine.fisheyePortraitLayout.label)
 
-                    Menu {
+                    Section("Graph Options") {
                         ForEach(countPresets, id: \.self) { count in
                             Button {
                                 setFisheyeMaxPerSide(count, aspectRatio: aspectRatio)
@@ -3696,19 +3612,18 @@ struct FisheyeGraphView: View {
                                 )
                             }
                         }
-                    } label: {
-                        Label("Top \(engine.maxFisheyePerSide)/side", systemImage: "slider.horizontal.3")
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .djGlassCapsule(interactive: true)
-                    }
-                    .djBorderlessMenu()
-                    .fixedSize()
-                    .djAccessibleControl(label: "Top matches per side", value: "\(engine.maxFisheyePerSide)")
 
-                    Menu {
+                        Button {
+                            engine.showFisheyePercentages.toggle()
+                        } label: {
+                            Label(
+                                "% Share Labels",
+                                systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent"
+                            )
+                        }
+                    }
+
+                    Section("Overflow Behavior") {
                         ForEach(FisheyeOverflowBehavior.allCases) { behavior in
                             Button {
                                 engine.fisheyeOverflowBehavior = behavior
@@ -3719,39 +3634,27 @@ struct FisheyeGraphView: View {
                                 )
                             }
                         }
-                    } label: {
-                        Label(engine.fisheyeOverflowBehavior.shortLabel, systemImage: engine.fisheyeOverflowBehavior.symbolName)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .djGlassCapsule(interactive: true)
                     }
-                    .djBorderlessMenu()
-                    .fixedSize()
-                    .djAccessibleControl(label: "Overflow style", value: engine.fisheyeOverflowBehavior.label)
 
-                    Button {
-                        engine.showFisheyePercentages.toggle()
-                    } label: {
-                        Label("% Share", systemImage: engine.showFisheyePercentages ? "checkmark.circle.fill" : "percent")
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .djGlassCapsule(
-                                interactive: true,
-                                tint: engine.showFisheyePercentages ? Color.accentColor : nil
-                            )
+                    Section("Kanji Tier Colors") {
+                        Label("Core (Rank ≤ 2,500)", systemImage: "circle.fill")
+                            .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
+                        Label("Jōyō (Rank ≤ 12,000)", systemImage: "circle.fill")
+                            .tint(Color(red: 0.20, green: 0.83, blue: 0.60))
+                        Label("Literary (Rank > 12,000)", systemImage: "circle.fill")
+                            .tint(Color(red: 0.98, green: 0.75, blue: 0.14))
+                        Label("Kyūjitai / Legacy", systemImage: "circle.fill")
+                            .tint(Color(red: 0.65, green: 0.55, blue: 0.98))
                     }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .djAccessibleControl(
-                        label: "Show Percentage Share",
-                        value: engine.showFisheyePercentages ? "On" : "Off",
-                        selected: engine.showFisheyePercentages
-                    )
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 30, height: 28)
+                        .djGlassCapsule(interactive: true)
                 }
+                .djBorderlessMenu()
+                .fixedSize()
+                .djAccessibleControl(label: "Fisheye options and legend")
             }
         }
     }
