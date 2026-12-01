@@ -7,168 +7,166 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C401807E702ECE45632EE8ED = {isa = PBXBuildFile; fileRef = EE014733C1F651690397ECDF; };
-		C222A48A256A2F997F42499E = {isa = PBXBuildFile; fileRef = 5246E05EC1EBFEDEE31A1459; };
-		A9CB377AC11919AF8D062B09 = {isa = PBXBuildFile; fileRef = 5FF027E683C3DDEF67894BBB; };
-		8C2E04BAC85E76A6A0F0482C = {isa = PBXBuildFile; fileRef = 6F2C3945FD12707139D2E1D0; };
-		B173D91399D87DBED33A9527 = {isa = PBXBuildFile; fileRef = F92A9AFDCE5876F190588C32; };
-		5227CD153723A23820DB2DC2 = {isa = PBXBuildFile; fileRef = 31DDB47D8793D8B33E0908D9; };
-		0181911F50404336C7FF1232 = {isa = PBXBuildFile; fileRef = 9DCDF2D9F1AB15C97135F6F2; };
-		A75A9D9BF91C465F969830B8 = {isa = PBXBuildFile; fileRef = E2BF807C639817D277856953; };
-		A21A4DA3D2429D809A8E2EA5 = {isa = PBXBuildFile; fileRef = 455725CAB5198565E10231D1; };
-		56E6D0A9A79C3E62DBE70D8F = {isa = PBXBuildFile; fileRef = CE5D9021521271ED28C89FB6; };
-		B4C8D9E0F1A2B3C4D5E6F703 = {isa = PBXBuildFile; fileRef = B4C8D9E0F1A2B3C4D5E6F701; };
-		A6CC693C49E60CD9B4E1E0F1 = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F; };
-		B10000010000000000000001 = {isa = PBXBuildFile; fileRef = F10000010000000000000001; };
-		712103DDD68438AC276C98B3 = {isa = PBXBuildFile; fileRef = 6EE65AF19BB3DE4A1BA00D6C; };
-		304BFE3EFDBCFB8AD1D0380B = {isa = PBXBuildFile; fileRef = 8E74BD4D653982F2797E84B2; };
-		331B2A4FB7E13792DD70A331 = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840; };
-		48AA3E2FE7E0F00A9239BA2D = {isa = PBXBuildFile; fileRef = 1E8A649EB363EC93E968087A; };
-		E7F9E1725F70EC895089CEC1 = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3; };
-		30ACEE97ED819A35516F3CC6 = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E; };
-		4FB38500B418294F6943AE73 = {isa = PBXBuildFile; fileRef = 4417DC4C4E626E697EE832E1; };
-		B7759C91BE68A78A6BA2F50F = {isa = PBXBuildFile; fileRef = F3ADFA7DA56D6D9CBC098C1E; };
-		3A636C08F1F0185EA25FF209 = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0; };
-		7DE33E5F2FFDA973FC97830F = {isa = PBXBuildFile; fileRef = 7B736531F239BEE3EFA1E819; };
-		7D6EB2F77287A4C18A994AED = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B; };
-		C4D8E9F01A2B3C4D5E6F7001 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011; };
-		C4D8E9F01A2B3C4D5E6F7002 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012; };
-		C4D8E9F01A2B3C4D5E6F7003 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013; };
-		ABDA24EECAEBC24D9532E91F = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753; };
-		9C3673C53D047C4BD00FAE4B = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; };
-		9A1140A5D98835475A5E813B = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; settings = { ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		992C19E921147DB99F3DF3E9 = {isa = PBXBuildFile; fileRef = 31530B5EF24C26111DF39711; };
-		F859D9802C151B6573AE2987 = {isa = PBXBuildFile; fileRef = 0E94DC152E9204C84E27C5F1; };
-		2B6DAD1BC0CFEEC9E6B70363 = {isa = PBXBuildFile; fileRef = 0ED6723CDB7B484AF3BB2777; };
-		BCE9E6004A92E4E34184271D = {isa = PBXBuildFile; fileRef = 803490D9D90902973E691E54; };
-		B4C8D9E0F1A2B3C4D5E6F704 = {isa = PBXBuildFile; fileRef = B4C8D9E0F1A2B3C4D5E6F702; };
-		50D389464C0DAB9EB517A729 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; };
-		E1F2A3B4C5D6E7F809010001 = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F809010011; };
-		E1F2A3B4C5D6E7F809010002 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; };
-		/* Dai-Jishow-iOS build files */
-		B20000010000000000000001 = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F; };
-		B20000010000000000000002 = {isa = PBXBuildFile; fileRef = F10000010000000000000001; };
-		B20000010000000000000003 = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840; };
-		B20000010000000000000004 = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3; };
-		B20000010000000000000005 = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E; };
-		B20000010000000000000006 = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0; };
-		B20000010000000000000007 = {isa = PBXBuildFile; fileRef = F10000020000000000000001; };
-		B20000010000000000000017 = {isa = PBXBuildFile; fileRef = 6EE65AF19BB3DE4A1BA00D6C; };
-		B20000010000000000000018 = {isa = PBXBuildFile; fileRef = 1E8A649EB363EC93E968087A; };
-		B20000010000000000000019 = {isa = PBXBuildFile; fileRef = 4417DC4C4E626E697EE832E1; };
-		B20000010000000000000010 = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B; };
-		B20000010000000000000011 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011; };
-		B20000010000000000000012 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012; };
-		B20000010000000000000013 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013; };
-		B20000010000000000000014 = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753; };
-		B20000010000000000000015 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; };
-		B20000010000000000000016 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; settings = { ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		/* Dai-Jishow-Watch build files */
-		B30000010000000000000001 = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F; };
-		B30000010000000000000002 = {isa = PBXBuildFile; fileRef = F10000010000000000000001; };
-		B30000010000000000000003 = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840; };
-		B30000010000000000000004 = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3; };
-		B30000010000000000000005 = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E; };
-		B30000010000000000000006 = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0; };
-		B30000010000000000000007 = {isa = PBXBuildFile; fileRef = F10000030000000000000001; };
-		B30000010000000000000010 = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B; };
-		B30000010000000000000011 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011; };
-		B30000010000000000000012 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012; };
-		B30000010000000000000013 = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013; };
-		B30000010000000000000014 = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753; };
-		B30000010000000000000015 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; };
-		B30000010000000000000016 = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D; settings = { ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		0181911F50404336C7FF1232 /* KanaNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DCDF2D9F1AB15C97135F6F2 /* KanaNormalizer.swift */; };
+		2B6DAD1BC0CFEEC9E6B70363 /* SenseTagsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED6723CDB7B484AF3BB2777 /* SenseTagsTests.swift */; };
+		304BFE3EFDBCFB8AD1D0380B /* DaiJishowMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E74BD4D653982F2797E84B2 /* DaiJishowMacApp.swift */; };
+		30ACEE97ED819A35516F3CC6 /* SpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E /* SpeechEngine.swift */; };
+		331B2A4FB7E13792DD70A331 /* EngineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840 /* EngineBridge.swift */; };
+		3A636C08F1F0185EA25FF209 /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0 /* ThemeTokens.swift */; };
+		48AA3E2FE7E0F00A9239BA2D /* GlassViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8A649EB363EC93E968087A /* GlassViews.swift */; };
+		4FB38500B418294F6943AE73 /* StudyLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4417DC4C4E626E697EE832E1 /* StudyLibraryView.swift */; };
+		50D389464C0DAB9EB517A729 /* DaiJishowMorph.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; };
+		5227CD153723A23820DB2DC2 /* InflectionForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31DDB47D8793D8B33E0908D9 /* InflectionForm.swift */; };
+		56E6D0A9A79C3E62DBE70D8F /* StudyExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE5D9021521271ED28C89FB6 /* StudyExport.swift */; };
+		712103DDD68438AC276C98B3 /* AppChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EE65AF19BB3DE4A1BA00D6C /* AppChrome.swift */; };
+		7D6EB2F77287A4C18A994AED /* DaiJishow.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B /* DaiJishow.icon */; };
+		7DE33E5F2FFDA973FC97830F /* WindowChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B736531F239BEE3EFA1E819 /* WindowChrome.swift */; };
+		8C2E04BAC85E76A6A0F0482C /* fisheye.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F2C3945FD12707139D2E1D0 /* fisheye.cpp */; };
+		992C19E921147DB99F3DF3E9 /* ConjugationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31530B5EF24C26111DF39711 /* ConjugationTests.swift */; };
+		9A1140A5D98835475A5E813B /* DaiJishowMorph.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9C3673C53D047C4BD00FAE4B /* DaiJishowMorph.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; };
+		A21A4DA3D2429D809A8E2EA5 /* PitchAccentContour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455725CAB5198565E10231D1 /* PitchAccentContour.swift */; };
+		A6CC693C49E60CD9B4E1E0F1 /* AdaptiveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F /* AdaptiveControls.swift */; };
+		A75A9D9BF91C465F969830B8 /* Morph.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2BF807C639817D277856953 /* Morph.swift */; };
+		A9CB377AC11919AF8D062B09 /* romaji.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5FF027E683C3DDEF67894BBB /* romaji.cpp */; };
+		ABDA24EECAEBC24D9532E91F /* libDaiJishowCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753 /* libDaiJishowCore.a */; };
+		B10000010000000000000001 /* DaiJishowCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* DaiJishowCredits.swift */; };
+		B173D91399D87DBED33A9527 /* session_state.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F92A9AFDCE5876F190588C32 /* session_state.cpp */; };
+		B20000010000000000000001 /* AdaptiveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F /* AdaptiveControls.swift */; };
+		B20000010000000000000002 /* DaiJishowCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* DaiJishowCredits.swift */; };
+		B20000010000000000000003 /* EngineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840 /* EngineBridge.swift */; };
+		B20000010000000000000004 /* RadicalCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3 /* RadicalCatalog.swift */; };
+		B20000010000000000000005 /* SpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E /* SpeechEngine.swift */; };
+		B20000010000000000000006 /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0 /* ThemeTokens.swift */; };
+		B20000010000000000000007 /* DaiJishowIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000020000000000000001 /* DaiJishowIOSApp.swift */; };
+		B20000010000000000000010 /* DaiJishow.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B /* DaiJishow.icon */; };
+		B20000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011 /* PrivacyInfo.xcprivacy */; };
+		B20000010000000000000012 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012 /* LICENSE */; };
+		B20000010000000000000013 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013 /* NOTICE */; };
+		B20000010000000000000014 /* libDaiJishowCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753 /* libDaiJishowCore.a */; };
+		B20000010000000000000015 /* DaiJishowMorph.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; };
+		B20000010000000000000016 /* DaiJishowMorph.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B20000010000000000000017 /* AppChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EE65AF19BB3DE4A1BA00D6C /* AppChrome.swift */; };
+		B20000010000000000000018 /* GlassViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8A649EB363EC93E968087A /* GlassViews.swift */; };
+		B20000010000000000000019 /* StudyLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4417DC4C4E626E697EE832E1 /* StudyLibraryView.swift */; };
+		B30000010000000000000001 /* AdaptiveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC79B455413A497D3127400F /* AdaptiveControls.swift */; };
+		B30000010000000000000002 /* DaiJishowCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* DaiJishowCredits.swift */; };
+		B30000010000000000000003 /* EngineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CE9DF8AED7A79492861840 /* EngineBridge.swift */; };
+		B30000010000000000000004 /* RadicalCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3 /* RadicalCatalog.swift */; };
+		B30000010000000000000005 /* SpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D630FB42412B7437B3DE8E /* SpeechEngine.swift */; };
+		B30000010000000000000006 /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925163EDC594D42264C532A0 /* ThemeTokens.swift */; };
+		B30000010000000000000007 /* DaiJishowWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000001 /* DaiJishowWatchApp.swift */; };
+		B30000010000000000000010 /* DaiJishow.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4E78B02432783474D2B1831B /* DaiJishow.icon */; };
+		B30000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011 /* PrivacyInfo.xcprivacy */; };
+		B30000010000000000000012 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012 /* LICENSE */; };
+		B30000010000000000000013 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013 /* NOTICE */; };
+		B30000010000000000000014 /* libDaiJishowCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 74E4D8317DB65544032DE753 /* libDaiJishowCore.a */; };
+		B30000010000000000000015 /* DaiJishowMorph.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; };
+		B30000010000000000000016 /* DaiJishowMorph.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B4C8D9E0F1A2B3C4D5E6F703 /* StudyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C8D9E0F1A2B3C4D5E6F701 /* StudyStore.swift */; };
+		B4C8D9E0F1A2B3C4D5E6F704 /* StudyStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C8D9E0F1A2B3C4D5E6F702 /* StudyStoreTests.swift */; };
+		B7759C91BE68A78A6BA2F50F /* StudyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3ADFA7DA56D6D9CBC098C1E /* StudyStore.swift */; };
+		BCE9E6004A92E4E34184271D /* StudyExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 803490D9D90902973E691E54 /* StudyExportTests.swift */; };
+		C222A48A256A2F997F42499E /* storage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5246E05EC1EBFEDEE31A1459 /* storage.cpp */; };
+		C401807E702ECE45632EE8ED /* dj_capi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EE014733C1F651690397ECDF /* dj_capi.cpp */; };
+		C4D8E9F01A2B3C4D5E6F7001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7011 /* PrivacyInfo.xcprivacy */; };
+		C4D8E9F01A2B3C4D5E6F7002 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7012 /* LICENSE */; };
+		C4D8E9F01A2B3C4D5E6F7003 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = C4D8E9F01A2B3C4D5E6F7013 /* NOTICE */; };
+		E1F2A3B4C5D6E7F809010001 /* DaiJishowAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F809010011 /* DaiJishowAppTests.swift */; };
+		E1F2A3B4C5D6E7F809010002 /* DaiJishowMorph.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */; };
+		E7F9E1725F70EC895089CEC1 /* RadicalCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23BEF6A2CEC67B57AE9A8B3 /* RadicalCatalog.swift */; };
+		F859D9802C151B6573AE2987 /* PitchContourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E94DC152E9204C84E27C5F1 /* PitchContourTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		BFB323DC38181E4D65F797DA = {
+		87CBAC0D5B86FEBF706B34D2 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
+			remoteInfo = DaiJishowMorph;
+		};
+		BFB323DC38181E4D65F797DA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = D6D12E602DD267EEA61A5D31;
 			remoteInfo = DaiJishowCore;
 		};
-		D3426ED18671CD2F80B183B9 = {
+		C20000010000000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D6D12E602DD267EEA61A5D31;
+			remoteInfo = DaiJishowCore;
+		};
+		C20000010000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
 			remoteInfo = DaiJishowMorph;
 		};
-		87CBAC0D5B86FEBF706B34D2 = {
+		C30000010000000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D6D12E602DD267EEA61A5D31;
+			remoteInfo = DaiJishowCore;
+		};
+		C30000010000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
 			remoteInfo = DaiJishowMorph;
 		};
-		E1F2A3B4C5D6E7F809010003 = {
+		D3426ED18671CD2F80B183B9 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
+			remoteInfo = DaiJishowMorph;
+		};
+		E1F2A3B4C5D6E7F809010003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BA39E0C2E44CE79075FB8BD /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 64AF879D865BBCFB4C5E4A2A;
 			remoteInfo = "Dai-Jishow";
 		};
-		C20000010000000000000001 = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
-			proxyType = 1;
-			remoteGlobalIDString = D6D12E602DD267EEA61A5D31;
-			remoteInfo = DaiJishowCore;
-		};
-		C20000010000000000000002 = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
-			proxyType = 1;
-			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
-			remoteInfo = DaiJishowMorph;
-		};
-		C30000010000000000000001 = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
-			proxyType = 1;
-			remoteGlobalIDString = D6D12E602DD267EEA61A5D31;
-			remoteInfo = DaiJishowCore;
-		};
-		C30000010000000000000002 = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 3BA39E0C2E44CE79075FB8BD;
-			proxyType = 1;
-			remoteGlobalIDString = 8B0ECFA29B022C4A8EA6A87B;
-			remoteInfo = DaiJishowMorph;
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		8F9ED6F2B81186F4F4F69DE2 = {
+		8F9ED6F2B81186F4F4F69DE2 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				9A1140A5D98835475A5E813B,
+				9A1140A5D98835475A5E813B /* DaiJishowMorph.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E20000010000000000000001 = {
+		E20000010000000000000001 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				B20000010000000000000016,
+				B20000010000000000000016 /* DaiJishowMorph.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E30000010000000000000001 = {
+		E30000010000000000000001 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				B30000010000000000000016,
+				B30000010000000000000016 /* DaiJishowMorph.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -176,611 +174,849 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		EE014733C1F651690397ECDF = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = dj_capi.cpp; path = core/dj_capi.cpp; sourceTree = SOURCE_ROOT; };
-		5246E05EC1EBFEDEE31A1459 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = storage.cpp; path = core/dj_storage/storage.cpp; sourceTree = SOURCE_ROOT; };
-		5FF027E683C3DDEF67894BBB = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = romaji.cpp; path = core/dj_nlp/romaji.cpp; sourceTree = SOURCE_ROOT; };
-		6F2C3945FD12707139D2E1D0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = fisheye.cpp; path = core/dj_graph/fisheye.cpp; sourceTree = SOURCE_ROOT; };
-		F92A9AFDCE5876F190588C32 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = session_state.cpp; path = core/dj_state/session_state.cpp; sourceTree = SOURCE_ROOT; };
-		E6F1B93FC1896761169A578F = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = dj_capi.h; path = core/include/dj_capi.h; sourceTree = SOURCE_ROOT; };
-		6574920A10FF2DC690AC132E = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = daijishow.h; path = core/include/daijishow.h; sourceTree = SOURCE_ROOT; };
-		95CA12FB46DE87F84C2F68C6 = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; name = module.modulemap; path = core/include/module.modulemap; sourceTree = SOURCE_ROOT; };
-		259C478CE6BC4E417B1CB2DA = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = dj_internal.hpp; path = core/dj_internal.hpp; sourceTree = SOURCE_ROOT; };
-		31DDB47D8793D8B33E0908D9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InflectionForm.swift; path = Sources/DaiJishowMorph/InflectionForm.swift; sourceTree = SOURCE_ROOT; };
-		9DCDF2D9F1AB15C97135F6F2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KanaNormalizer.swift; path = Sources/DaiJishowMorph/KanaNormalizer.swift; sourceTree = SOURCE_ROOT; };
-		E2BF807C639817D277856953 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Morph.swift; path = Sources/DaiJishowMorph/Morph.swift; sourceTree = SOURCE_ROOT; };
-		455725CAB5198565E10231D1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PitchAccentContour.swift; path = Sources/DaiJishowMorph/PitchAccentContour.swift; sourceTree = SOURCE_ROOT; };
-		CE5D9021521271ED28C89FB6 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyExport.swift; path = Sources/DaiJishowMorph/StudyExport.swift; sourceTree = SOURCE_ROOT; };
-		B4C8D9E0F1A2B3C4D5E6F701 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = Sources/DaiJishowMorph/StudyStore.swift; sourceTree = SOURCE_ROOT; };
-		DC79B455413A497D3127400F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdaptiveControls.swift; path = "platform-apple/Shared/AdaptiveControls.swift"; sourceTree = SOURCE_ROOT; };
-		F10000010000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowCredits.swift; path = "platform-apple/Shared/DaiJishowCredits.swift"; sourceTree = SOURCE_ROOT; };
-		6EE65AF19BB3DE4A1BA00D6C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppChrome.swift; path = "platform-apple/Shared/AppChrome.swift"; sourceTree = SOURCE_ROOT; };
-		8E74BD4D653982F2797E84B2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowMacApp.swift; path = "platform-apple/macOS/DaiJishowMacApp.swift"; sourceTree = SOURCE_ROOT; };
-		83CE9DF8AED7A79492861840 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EngineBridge.swift; path = "platform-apple/Shared/EngineBridge.swift"; sourceTree = SOURCE_ROOT; };
-		1E8A649EB363EC93E968087A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassViews.swift; path = "platform-apple/Shared/GlassViews.swift"; sourceTree = SOURCE_ROOT; };
-		C23BEF6A2CEC67B57AE9A8B3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadicalCatalog.swift; path = "platform-apple/Shared/RadicalCatalog.swift"; sourceTree = SOURCE_ROOT; };
-		A6D630FB42412B7437B3DE8E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechEngine.swift; path = "platform-apple/Shared/SpeechEngine.swift"; sourceTree = SOURCE_ROOT; };
-		4417DC4C4E626E697EE832E1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyLibraryView.swift; path = "platform-apple/Shared/StudyLibraryView.swift"; sourceTree = SOURCE_ROOT; };
-		F3ADFA7DA56D6D9CBC098C1E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = "platform-apple/macOS/StudyStore.swift"; sourceTree = SOURCE_ROOT; };
-		925163EDC594D42264C532A0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThemeTokens.swift; path = "platform-apple/Shared/ThemeTokens.swift"; sourceTree = SOURCE_ROOT; };
-		7B736531F239BEE3EFA1E819 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowChrome.swift; path = "platform-apple/macOS/WindowChrome.swift"; sourceTree = SOURCE_ROOT; };
-		F10000020000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowIOSApp.swift; path = "platform-apple/iOS/DaiJishowIOSApp.swift"; sourceTree = SOURCE_ROOT; };
-		F10000020000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowIOS.entitlements; path = "platform-apple/iOS/DaiJishowIOS.entitlements"; sourceTree = SOURCE_ROOT; };
-		F10000030000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowWatchApp.swift; path = "platform-apple/watchOS/DaiJishowWatchApp.swift"; sourceTree = SOURCE_ROOT; };
-		F10000030000000000000002 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowWatch.entitlements; path = "platform-apple/watchOS/DaiJishowWatch.entitlements"; sourceTree = SOURCE_ROOT; };
-		31530B5EF24C26111DF39711 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConjugationTests.swift; path = Tests/DaiJishowMorphTests/ConjugationTests.swift; sourceTree = SOURCE_ROOT; };
-		0E94DC152E9204C84E27C5F1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PitchContourTests.swift; path = Tests/DaiJishowMorphTests/PitchContourTests.swift; sourceTree = SOURCE_ROOT; };
-		0ED6723CDB7B484AF3BB2777 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenseTagsTests.swift; path = Tests/DaiJishowMorphTests/SenseTagsTests.swift; sourceTree = SOURCE_ROOT; };
-		803490D9D90902973E691E54 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyExportTests.swift; path = Tests/DaiJishowMorphTests/StudyExportTests.swift; sourceTree = SOURCE_ROOT; };
-		B4C8D9E0F1A2B3C4D5E6F702 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStoreTests.swift; path = Tests/DaiJishowMorphTests/StudyStoreTests.swift; sourceTree = SOURCE_ROOT; };
-		4E78B02432783474D2B1831B = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = DaiJishow.icon; path = icons/DaiJishow.icon; sourceTree = SOURCE_ROOT; };
-		552859E0535F9B0195F591B8 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Package.swift; path = Package.swift; sourceTree = SOURCE_ROOT; };
-		8F7426F62B0448FC532FDAC0 = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = README.md; path = README.md; sourceTree = SOURCE_ROOT; };
-		C4D8E9F01A2B3C4D5E6F7010 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishow.entitlements; path = "platform-apple/macOS/DaiJishow.entitlements"; sourceTree = SOURCE_ROOT; };
-		C4D8E9F01A2B3C4D5E6F7011 = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = "platform-apple/macOS/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
-		C4D8E9F01A2B3C4D5E6F7012 = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = LICENSE; sourceTree = SOURCE_ROOT; };
-		C4D8E9F01A2B3C4D5E6F7013 = {isa = PBXFileReference; lastKnownFileType = text; name = NOTICE; path = NOTICE; sourceTree = SOURCE_ROOT; };
-		74E4D8317DB65544032DE753 = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libDaiJishowCore.a; path = libDaiJishowCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		294CF4D3A45F05F35EF58E4D = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DaiJishowMorph.framework; path = DaiJishowMorph.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		679578CE01A46F106A612CE5 = {isa = PBXFileReference; lastKnownFileType = wrapper.application; name = "Dai-Jishow.app"; path = "Dai-Jishow.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		F10000020000000000000099 = {isa = PBXFileReference; lastKnownFileType = wrapper.application; name = DaiJishowIOS.app; path = DaiJishowIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		F10000030000000000000099 = {isa = PBXFileReference; lastKnownFileType = wrapper.application; name = DaiJishowWatch.app; path = DaiJishowWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		D33C270E14141608E041686E = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; name = DaiJishowMorphTests.xctest; path = DaiJishowMorphTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1F2A3B4C5D6E7F809010011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowAppTests.swift; path = Tests/DaiJishowAppTests/DaiJishowAppTests.swift; sourceTree = SOURCE_ROOT; };
-		E1F2A3B4C5D6E7F809010012 = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; name = DaiJishowAppTests.xctest; path = DaiJishowAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E94DC152E9204C84E27C5F1 /* PitchContourTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PitchContourTests.swift; path = Tests/DaiJishowMorphTests/PitchContourTests.swift; sourceTree = SOURCE_ROOT; };
+		0ED6723CDB7B484AF3BB2777 /* SenseTagsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenseTagsTests.swift; path = Tests/DaiJishowMorphTests/SenseTagsTests.swift; sourceTree = SOURCE_ROOT; };
+		1E8A649EB363EC93E968087A /* GlassViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassViews.swift; path = "platform-apple/Shared/GlassViews.swift"; sourceTree = SOURCE_ROOT; };
+		259C478CE6BC4E417B1CB2DA /* dj_internal.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = dj_internal.hpp; path = core/dj_internal.hpp; sourceTree = SOURCE_ROOT; };
+		294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = DaiJishowMorph.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		31530B5EF24C26111DF39711 /* ConjugationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConjugationTests.swift; path = Tests/DaiJishowMorphTests/ConjugationTests.swift; sourceTree = SOURCE_ROOT; };
+		31DDB47D8793D8B33E0908D9 /* InflectionForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InflectionForm.swift; path = Sources/DaiJishowMorph/InflectionForm.swift; sourceTree = SOURCE_ROOT; };
+		4417DC4C4E626E697EE832E1 /* StudyLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyLibraryView.swift; path = "platform-apple/Shared/StudyLibraryView.swift"; sourceTree = SOURCE_ROOT; };
+		455725CAB5198565E10231D1 /* PitchAccentContour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PitchAccentContour.swift; path = Sources/DaiJishowMorph/PitchAccentContour.swift; sourceTree = SOURCE_ROOT; };
+		4E78B02432783474D2B1831B /* DaiJishow.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = DaiJishow.icon; path = icons/DaiJishow.icon; sourceTree = SOURCE_ROOT; };
+		5246E05EC1EBFEDEE31A1459 /* storage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = storage.cpp; path = core/dj_storage/storage.cpp; sourceTree = SOURCE_ROOT; };
+		552859E0535F9B0195F591B8 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = SOURCE_ROOT; };
+		5FF027E683C3DDEF67894BBB /* romaji.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = romaji.cpp; path = core/dj_nlp/romaji.cpp; sourceTree = SOURCE_ROOT; };
+		6574920A10FF2DC690AC132E /* daijishow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = daijishow.h; path = core/include/daijishow.h; sourceTree = SOURCE_ROOT; };
+		679578CE01A46F106A612CE5 /* Dai-Jishow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = "Dai-Jishow.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6EE65AF19BB3DE4A1BA00D6C /* AppChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppChrome.swift; path = "platform-apple/Shared/AppChrome.swift"; sourceTree = SOURCE_ROOT; };
+		6F2C3945FD12707139D2E1D0 /* fisheye.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = fisheye.cpp; path = core/dj_graph/fisheye.cpp; sourceTree = SOURCE_ROOT; };
+		74E4D8317DB65544032DE753 /* libDaiJishowCore.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libDaiJishowCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B736531F239BEE3EFA1E819 /* WindowChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowChrome.swift; path = "platform-apple/macOS/WindowChrome.swift"; sourceTree = SOURCE_ROOT; };
+		803490D9D90902973E691E54 /* StudyExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyExportTests.swift; path = Tests/DaiJishowMorphTests/StudyExportTests.swift; sourceTree = SOURCE_ROOT; };
+		83CE9DF8AED7A79492861840 /* EngineBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EngineBridge.swift; path = "platform-apple/Shared/EngineBridge.swift"; sourceTree = SOURCE_ROOT; };
+		8E74BD4D653982F2797E84B2 /* DaiJishowMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowMacApp.swift; path = "platform-apple/macOS/DaiJishowMacApp.swift"; sourceTree = SOURCE_ROOT; };
+		8F7426F62B0448FC532FDAC0 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = SOURCE_ROOT; };
+		925163EDC594D42264C532A0 /* ThemeTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThemeTokens.swift; path = "platform-apple/Shared/ThemeTokens.swift"; sourceTree = SOURCE_ROOT; };
+		95CA12FB46DE87F84C2F68C6 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; name = module.modulemap; path = core/include/module.modulemap; sourceTree = SOURCE_ROOT; };
+		9DCDF2D9F1AB15C97135F6F2 /* KanaNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KanaNormalizer.swift; path = Sources/DaiJishowMorph/KanaNormalizer.swift; sourceTree = SOURCE_ROOT; };
+		A6D630FB42412B7437B3DE8E /* SpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechEngine.swift; path = "platform-apple/Shared/SpeechEngine.swift"; sourceTree = SOURCE_ROOT; };
+		B4C8D9E0F1A2B3C4D5E6F701 /* StudyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = Sources/DaiJishowMorph/StudyStore.swift; sourceTree = SOURCE_ROOT; };
+		B4C8D9E0F1A2B3C4D5E6F702 /* StudyStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStoreTests.swift; path = Tests/DaiJishowMorphTests/StudyStoreTests.swift; sourceTree = SOURCE_ROOT; };
+		C23BEF6A2CEC67B57AE9A8B3 /* RadicalCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadicalCatalog.swift; path = "platform-apple/Shared/RadicalCatalog.swift"; sourceTree = SOURCE_ROOT; };
+		C4D8E9F01A2B3C4D5E6F7010 /* DaiJishow.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishow.entitlements; path = "platform-apple/macOS/DaiJishow.entitlements"; sourceTree = SOURCE_ROOT; };
+		C4D8E9F01A2B3C4D5E6F7011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = "platform-apple/macOS/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
+		C4D8E9F01A2B3C4D5E6F7012 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = SOURCE_ROOT; };
+		C4D8E9F01A2B3C4D5E6F7013 /* NOTICE */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE; sourceTree = SOURCE_ROOT; };
+		CE5D9021521271ED28C89FB6 /* StudyExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyExport.swift; path = Sources/DaiJishowMorph/StudyExport.swift; sourceTree = SOURCE_ROOT; };
+		D33C270E14141608E041686E /* DaiJishowMorphTests.xctest */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DaiJishowMorphTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DC79B455413A497D3127400F /* AdaptiveControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdaptiveControls.swift; path = "platform-apple/Shared/AdaptiveControls.swift"; sourceTree = SOURCE_ROOT; };
+		E1F2A3B4C5D6E7F809010011 /* DaiJishowAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowAppTests.swift; path = Tests/DaiJishowAppTests/DaiJishowAppTests.swift; sourceTree = SOURCE_ROOT; };
+		E1F2A3B4C5D6E7F809010012 /* DaiJishowAppTests.xctest */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DaiJishowAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2BF807C639817D277856953 /* Morph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Morph.swift; path = Sources/DaiJishowMorph/Morph.swift; sourceTree = SOURCE_ROOT; };
+		E6F1B93FC1896761169A578F /* dj_capi.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = dj_capi.h; path = core/include/dj_capi.h; sourceTree = SOURCE_ROOT; };
+		EE014733C1F651690397ECDF /* dj_capi.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = dj_capi.cpp; path = core/dj_capi.cpp; sourceTree = SOURCE_ROOT; };
+		F10000010000000000000001 /* DaiJishowCredits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowCredits.swift; path = "platform-apple/Shared/DaiJishowCredits.swift"; sourceTree = SOURCE_ROOT; };
+		F10000020000000000000001 /* DaiJishowIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowIOSApp.swift; path = "platform-apple/iOS/DaiJishowIOSApp.swift"; sourceTree = SOURCE_ROOT; };
+		F10000020000000000000004 /* DaiJishowIOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowIOS.entitlements; path = "platform-apple/iOS/DaiJishowIOS.entitlements"; sourceTree = SOURCE_ROOT; };
+		F10000020000000000000099 /* DaiJishowIOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = DaiJishowIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000030000000000000001 /* DaiJishowWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DaiJishowWatchApp.swift; path = "platform-apple/watchOS/DaiJishowWatchApp.swift"; sourceTree = SOURCE_ROOT; };
+		F10000030000000000000002 /* DaiJishowWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DaiJishowWatch.entitlements; path = "platform-apple/watchOS/DaiJishowWatch.entitlements"; sourceTree = SOURCE_ROOT; };
+		F10000030000000000000099 /* DaiJishowWatch.app */ = {isa = PBXFileReference; lastKnownFileType = wrapper.application; path = DaiJishowWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F3ADFA7DA56D6D9CBC098C1E /* StudyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyStore.swift; path = "platform-apple/macOS/StudyStore.swift"; sourceTree = SOURCE_ROOT; };
+		F92A9AFDCE5876F190588C32 /* session_state.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = session_state.cpp; path = core/dj_state/session_state.cpp; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		EC415AA036D0A1B3B4B94C9A = {
+		7720623ABA2086BF69C86653 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ABDA24EECAEBC24D9532E91F,
-				9C3673C53D047C4BD00FAE4B,
+				50D389464C0DAB9EB517A729 /* DaiJishowMorph.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		F20000020000000000000002 = {
+		E1F2A3B4C5D6E7F809010004 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B20000010000000000000014,
-				B20000010000000000000015,
+				E1F2A3B4C5D6E7F809010002 /* DaiJishowMorph.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		F30000020000000000000002 = {
+		EC415AA036D0A1B3B4B94C9A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B30000010000000000000014,
-				B30000010000000000000015,
+				ABDA24EECAEBC24D9532E91F /* libDaiJishowCore.a in Frameworks */,
+				9C3673C53D047C4BD00FAE4B /* DaiJishowMorph.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7720623ABA2086BF69C86653 = {
+		F20000020000000000000002 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				50D389464C0DAB9EB517A729,
+				B20000010000000000000014 /* libDaiJishowCore.a in Frameworks */,
+				B20000010000000000000015 /* DaiJishowMorph.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E1F2A3B4C5D6E7F809010004 = {
+		F30000020000000000000002 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E1F2A3B4C5D6E7F809010002,
+				B30000010000000000000014 /* libDaiJishowCore.a in Frameworks */,
+				B30000010000000000000015 /* DaiJishowMorph.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		5994AD8779C31B215CABFA9D = {
+		26B27A207F6D1CE3B361AA42 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
-				F20000010000000000000001,
-				2CDDF7164627DA0AC1691680,
-				F20000020000000000000001,
-				F20000030000000000000001,
-				92CD0AA97355A43213C3DAE9,
-				FE21CCA35BB82F3C6B6ED45C,
-				26B27A207F6D1CE3B361AA42,
-				B08EE8464BA36A80E08FA83F,
-				552859E0535F9B0195F591B8,
-				8F7426F62B0448FC532FDAC0,
-				C4D8E9F01A2B3C4D5E6F7012,
-				C4D8E9F01A2B3C4D5E6F7013,
-				2FF95B73491F5FC9AC7BF8F9,
-			);
-			sourceTree = "<group>";
-		};
-		F20000010000000000000001 = {
-			isa = PBXGroup;
-			children = (
-				DC79B455413A497D3127400F,
-				6EE65AF19BB3DE4A1BA00D6C,
-				F10000010000000000000001,
-				83CE9DF8AED7A79492861840,
-				1E8A649EB363EC93E968087A,
-				C23BEF6A2CEC67B57AE9A8B3,
-				A6D630FB42412B7437B3DE8E,
-				4417DC4C4E626E697EE832E1,
-				925163EDC594D42264C532A0,
-			);
-			name = "Shared Apple";
-			sourceTree = "<group>";
-		};
-		2CDDF7164627DA0AC1691680 = {
-			isa = PBXGroup;
-			children = (
-				8E74BD4D653982F2797E84B2,
-				F3ADFA7DA56D6D9CBC098C1E,
-				7B736531F239BEE3EFA1E819,
-				C4D8E9F01A2B3C4D5E6F7010,
-				C4D8E9F01A2B3C4D5E6F7011,
-			);
-			name = "macOS App";
-			sourceTree = "<group>";
-		};
-		F20000020000000000000001 = {
-			isa = PBXGroup;
-			children = (
-				F10000020000000000000001,
-				F10000020000000000000004,
-			);
-			name = "iOS App";
-			sourceTree = "<group>";
-		};
-		F20000030000000000000001 = {
-			isa = PBXGroup;
-			children = (
-				F10000030000000000000001,
-				F10000030000000000000002,
-			);
-			name = "watchOS App";
-			sourceTree = "<group>";
-		};
-		92CD0AA97355A43213C3DAE9 = {
-			isa = PBXGroup;
-			children = (
-				31DDB47D8793D8B33E0908D9,
-				9DCDF2D9F1AB15C97135F6F2,
-				E2BF807C639817D277856953,
-				455725CAB5198565E10231D1,
-				CE5D9021521271ED28C89FB6,
-				B4C8D9E0F1A2B3C4D5E6F701,
-			);
-			name = DaiJishowMorph;
-			sourceTree = "<group>";
-		};
-		FE21CCA35BB82F3C6B6ED45C = {
-			isa = PBXGroup;
-			children = (
-				EE014733C1F651690397ECDF,
-				5246E05EC1EBFEDEE31A1459,
-				5FF027E683C3DDEF67894BBB,
-				6F2C3945FD12707139D2E1D0,
-				F92A9AFDCE5876F190588C32,
-				E6F1B93FC1896761169A578F,
-				6574920A10FF2DC690AC132E,
-				95CA12FB46DE87F84C2F68C6,
-				259C478CE6BC4E417B1CB2DA,
-			);
-			name = "C++ Core";
-			sourceTree = "<group>";
-		};
-		26B27A207F6D1CE3B361AA42 = {
-			isa = PBXGroup;
-			children = (
-				31530B5EF24C26111DF39711,
-				0E94DC152E9204C84E27C5F1,
-				0ED6723CDB7B484AF3BB2777,
-				803490D9D90902973E691E54,
-				B4C8D9E0F1A2B3C4D5E6F702,
-				E1F2A3B4C5D6E7F809010011,
+				31530B5EF24C26111DF39711 /* ConjugationTests.swift */,
+				0E94DC152E9204C84E27C5F1 /* PitchContourTests.swift */,
+				0ED6723CDB7B484AF3BB2777 /* SenseTagsTests.swift */,
+				803490D9D90902973E691E54 /* StudyExportTests.swift */,
+				B4C8D9E0F1A2B3C4D5E6F702 /* StudyStoreTests.swift */,
+				E1F2A3B4C5D6E7F809010011 /* DaiJishowAppTests.swift */,
 			);
 			name = Tests;
 			sourceTree = "<group>";
 		};
-		B08EE8464BA36A80E08FA83F = {
+		2CDDF7164627DA0AC1691680 /* macOS App */ = {
 			isa = PBXGroup;
 			children = (
-				4E78B02432783474D2B1831B,
+				8E74BD4D653982F2797E84B2 /* DaiJishowMacApp.swift */,
+				F3ADFA7DA56D6D9CBC098C1E /* StudyStore.swift */,
+				7B736531F239BEE3EFA1E819 /* WindowChrome.swift */,
+				C4D8E9F01A2B3C4D5E6F7010 /* DaiJishow.entitlements */,
+				C4D8E9F01A2B3C4D5E6F7011 /* PrivacyInfo.xcprivacy */,
+			);
+			name = "macOS App";
+			sourceTree = "<group>";
+		};
+		2FF95B73491F5FC9AC7BF8F9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				679578CE01A46F106A612CE5 /* Dai-Jishow.app */,
+				F10000020000000000000099 /* DaiJishowIOS.app */,
+				F10000030000000000000099 /* DaiJishowWatch.app */,
+				294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */,
+				74E4D8317DB65544032DE753 /* libDaiJishowCore.a */,
+				D33C270E14141608E041686E /* DaiJishowMorphTests.xctest */,
+				E1F2A3B4C5D6E7F809010012 /* DaiJishowAppTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5994AD8779C31B215CABFA9D = {
+			isa = PBXGroup;
+			children = (
+				F20000010000000000000001 /* Shared Apple */,
+				2CDDF7164627DA0AC1691680 /* macOS App */,
+				F20000020000000000000001 /* iOS App */,
+				F20000030000000000000001 /* watchOS App */,
+				92CD0AA97355A43213C3DAE9 /* DaiJishowMorph */,
+				FE21CCA35BB82F3C6B6ED45C /* C++ Core */,
+				26B27A207F6D1CE3B361AA42 /* Tests */,
+				B08EE8464BA36A80E08FA83F /* Icons */,
+				552859E0535F9B0195F591B8 /* Package.swift */,
+				8F7426F62B0448FC532FDAC0 /* README.md */,
+				C4D8E9F01A2B3C4D5E6F7012 /* LICENSE */,
+				C4D8E9F01A2B3C4D5E6F7013 /* NOTICE */,
+				2FF95B73491F5FC9AC7BF8F9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		92CD0AA97355A43213C3DAE9 /* DaiJishowMorph */ = {
+			isa = PBXGroup;
+			children = (
+				31DDB47D8793D8B33E0908D9 /* InflectionForm.swift */,
+				9DCDF2D9F1AB15C97135F6F2 /* KanaNormalizer.swift */,
+				E2BF807C639817D277856953 /* Morph.swift */,
+				455725CAB5198565E10231D1 /* PitchAccentContour.swift */,
+				CE5D9021521271ED28C89FB6 /* StudyExport.swift */,
+				B4C8D9E0F1A2B3C4D5E6F701 /* StudyStore.swift */,
+			);
+			name = DaiJishowMorph;
+			sourceTree = "<group>";
+		};
+		B08EE8464BA36A80E08FA83F /* Icons */ = {
+			isa = PBXGroup;
+			children = (
+				4E78B02432783474D2B1831B /* DaiJishow.icon */,
 			);
 			name = Icons;
 			sourceTree = "<group>";
 		};
-		2FF95B73491F5FC9AC7BF8F9 = {
+		F20000010000000000000001 /* Shared Apple */ = {
 			isa = PBXGroup;
 			children = (
-				679578CE01A46F106A612CE5,
-				F10000020000000000000099,
-				F10000030000000000000099,
-				294CF4D3A45F05F35EF58E4D,
-				74E4D8317DB65544032DE753,
-				D33C270E14141608E041686E,
-				E1F2A3B4C5D6E7F809010012,
+				DC79B455413A497D3127400F /* AdaptiveControls.swift */,
+				6EE65AF19BB3DE4A1BA00D6C /* AppChrome.swift */,
+				F10000010000000000000001 /* DaiJishowCredits.swift */,
+				83CE9DF8AED7A79492861840 /* EngineBridge.swift */,
+				1E8A649EB363EC93E968087A /* GlassViews.swift */,
+				C23BEF6A2CEC67B57AE9A8B3 /* RadicalCatalog.swift */,
+				A6D630FB42412B7437B3DE8E /* SpeechEngine.swift */,
+				4417DC4C4E626E697EE832E1 /* StudyLibraryView.swift */,
+				925163EDC594D42264C532A0 /* ThemeTokens.swift */,
 			);
-			name = Products;
+			name = "Shared Apple";
+			sourceTree = "<group>";
+		};
+		F20000020000000000000001 /* iOS App */ = {
+			isa = PBXGroup;
+			children = (
+				F10000020000000000000001 /* DaiJishowIOSApp.swift */,
+				F10000020000000000000004 /* DaiJishowIOS.entitlements */,
+			);
+			name = "iOS App";
+			sourceTree = "<group>";
+		};
+		F20000030000000000000001 /* watchOS App */ = {
+			isa = PBXGroup;
+			children = (
+				F10000030000000000000001 /* DaiJishowWatchApp.swift */,
+				F10000030000000000000002 /* DaiJishowWatch.entitlements */,
+			);
+			name = "watchOS App";
+			sourceTree = "<group>";
+		};
+		FE21CCA35BB82F3C6B6ED45C /* C++ Core */ = {
+			isa = PBXGroup;
+			children = (
+				EE014733C1F651690397ECDF /* dj_capi.cpp */,
+				5246E05EC1EBFEDEE31A1459 /* storage.cpp */,
+				5FF027E683C3DDEF67894BBB /* romaji.cpp */,
+				6F2C3945FD12707139D2E1D0 /* fisheye.cpp */,
+				F92A9AFDCE5876F190588C32 /* session_state.cpp */,
+				E6F1B93FC1896761169A578F /* dj_capi.h */,
+				6574920A10FF2DC690AC132E /* daijishow.h */,
+				95CA12FB46DE87F84C2F68C6 /* module.modulemap */,
+				259C478CE6BC4E417B1CB2DA /* dj_internal.hpp */,
+			);
+			name = "C++ Core";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		D6D12E602DD267EEA61A5D31 = {
+		64AF879D865BBCFB4C5E4A2A /* Dai-Jishow */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = DE4AE24DF20E82B4F9790C98;
+			buildConfigurationList = 19533F53AEAA1C4A7BCF32B4 /* Build configuration list for PBXNativeTarget "Dai-Jishow" */;
 			buildPhases = (
-				F26CCB7194792D6DEE26F5D4,
+				2F4A4D938383C1FB1080A815 /* Sources */,
+				EC415AA036D0A1B3B4B94C9A /* Frameworks */,
+				E0FE12A947A2590908AF1E58 /* Resources */,
+				8F9ED6F2B81186F4F4F69DE2 /* Embed Frameworks */,
+				05A4CC4C4DBE40CA659E3AE0 /* Bundle Offline Corpus (build/daijishow.db) */,
 			);
-			buildRules = ();
-			dependencies = ();
-			name = DaiJishowCore;
-			productName = DaiJishowCore;
-			productReference = 74E4D8317DB65544032DE753;
-			productType = "com.apple.product-type.library.static";
-		};
-		8B0ECFA29B022C4A8EA6A87B = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = A0325E678E68468FDD6E0375;
-			buildPhases = (
-				AEC1EAE9FEC68677531DA975,
+			buildRules = (
 			);
-			buildRules = ();
-			dependencies = ();
-			name = DaiJishowMorph;
-			productName = DaiJishowMorph;
-			productReference = 294CF4D3A45F05F35EF58E4D;
-			productType = "com.apple.product-type.framework";
-		};
-		64AF879D865BBCFB4C5E4A2A = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 19533F53AEAA1C4A7BCF32B4;
-			buildPhases = (
-				2F4A4D938383C1FB1080A815,
-				EC415AA036D0A1B3B4B94C9A,
-				E0FE12A947A2590908AF1E58,
-				8F9ED6F2B81186F4F4F69DE2,
-				05A4CC4C4DBE40CA659E3AE0,
-			);
-			buildRules = ();
 			dependencies = (
-				F146C74439F4421D034C0F9C,
-				385BB989EB1569D8FD98DD6C,
+				F146C74439F4421D034C0F9C /* PBXTargetDependency */,
+				385BB989EB1569D8FD98DD6C /* PBXTargetDependency */,
 			);
 			name = "Dai-Jishow";
 			productName = "Dai-Jishow";
-			productReference = 679578CE01A46F106A612CE5;
+			productReference = 679578CE01A46F106A612CE5 /* Dai-Jishow.app */;
 			productType = "com.apple.product-type.application";
 		};
-		T20000010000000000000001 = {
+		8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L20000010000000000000001;
+			buildConfigurationList = A0325E678E68468FDD6E0375 /* Build configuration list for PBXNativeTarget "DaiJishowMorph" */;
 			buildPhases = (
-				S20000010000000000000001,
-				F20000020000000000000002,
-				R20000010000000000000001,
-				E20000010000000000000001,
-				P20000010000000000000001,
+				AEC1EAE9FEC68677531DA975 /* Sources */,
 			);
-			buildRules = ();
+			buildRules = (
+			);
 			dependencies = (
-				D20000010000000000000001,
-				D20000010000000000000002,
 			);
-			name = "Dai-Jishow-iOS";
-			productName = DaiJishowIOS;
-			productReference = F10000020000000000000099;
-			productType = "com.apple.product-type.application";
+			name = DaiJishowMorph;
+			productName = DaiJishowMorph;
+			productReference = 294CF4D3A45F05F35EF58E4D /* DaiJishowMorph.framework */;
+			productType = "com.apple.product-type.framework";
 		};
-		T30000010000000000000001 = {
+		8CFC618062B24D2A92D8C13C /* DaiJishowMorphTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L30000010000000000000001;
+			buildConfigurationList = 7D231D01A46E6EB57C64B68A /* Build configuration list for PBXNativeTarget "DaiJishowMorphTests" */;
 			buildPhases = (
-				S30000010000000000000001,
-				F30000020000000000000002,
-				R30000010000000000000001,
-				E30000010000000000000001,
-				P30000010000000000000001,
+				C9F95600793135D020BEF290 /* Sources */,
+				7720623ABA2086BF69C86653 /* Frameworks */,
 			);
-			buildRules = ();
+			buildRules = (
+			);
 			dependencies = (
-				D30000010000000000000001,
-				D30000010000000000000002,
-			);
-			name = "Dai-Jishow-Watch";
-			productName = DaiJishowWatch;
-			productReference = F10000030000000000000099;
-			productType = "com.apple.product-type.application";
-		};
-		8CFC618062B24D2A92D8C13C = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 7D231D01A46E6EB57C64B68A;
-			buildPhases = (
-				C9F95600793135D020BEF290,
-				7720623ABA2086BF69C86653,
-			);
-			buildRules = ();
-			dependencies = (
-				C416A1841837887DCF6C43C9,
+				C416A1841837887DCF6C43C9 /* PBXTargetDependency */,
 			);
 			name = DaiJishowMorphTests;
 			productName = DaiJishowMorphTests;
-			productReference = D33C270E14141608E041686E;
+			productReference = D33C270E14141608E041686E /* DaiJishowMorphTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		E1F2A3B4C5D6E7F809010005 = {
+		D6D12E602DD267EEA61A5D31 /* DaiJishowCore */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = E1F2A3B4C5D6E7F80901000A;
+			buildConfigurationList = DE4AE24DF20E82B4F9790C98 /* Build configuration list for PBXNativeTarget "DaiJishowCore" */;
 			buildPhases = (
-				E1F2A3B4C5D6E7F809010006,
-				E1F2A3B4C5D6E7F809010004,
+				F26CCB7194792D6DEE26F5D4 /* Sources */,
 			);
-			buildRules = ();
+			buildRules = (
+			);
 			dependencies = (
-				E1F2A3B4C5D6E7F809010007,
+			);
+			name = DaiJishowCore;
+			productName = DaiJishowCore;
+			productReference = 74E4D8317DB65544032DE753 /* libDaiJishowCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		E1F2A3B4C5D6E7F809010005 /* DaiJishowAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1F2A3B4C5D6E7F80901000A /* Build configuration list for PBXNativeTarget "DaiJishowAppTests" */;
+			buildPhases = (
+				E1F2A3B4C5D6E7F809010006 /* Sources */,
+				E1F2A3B4C5D6E7F809010004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E1F2A3B4C5D6E7F809010007 /* PBXTargetDependency */,
 			);
 			name = DaiJishowAppTests;
 			productName = DaiJishowAppTests;
-			productReference = E1F2A3B4C5D6E7F809010012;
+			productReference = E1F2A3B4C5D6E7F809010012 /* DaiJishowAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		T20000010000000000000001 /* Dai-Jishow-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L20000010000000000000001 /* Build configuration list for PBXNativeTarget "Dai-Jishow-iOS" */;
+			buildPhases = (
+				S20000010000000000000001 /* Sources */,
+				F20000020000000000000002 /* Frameworks */,
+				R20000010000000000000001 /* Resources */,
+				E20000010000000000000001 /* Embed Frameworks */,
+				P20000010000000000000001 /* Bundle Offline Corpus (build/daijishow.db) */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D20000010000000000000001 /* PBXTargetDependency */,
+				D20000010000000000000002 /* PBXTargetDependency */,
+			);
+			name = "Dai-Jishow-iOS";
+			productName = DaiJishowIOS;
+			productReference = F10000020000000000000099 /* DaiJishowIOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		T30000010000000000000001 /* Dai-Jishow-Watch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L30000010000000000000001 /* Build configuration list for PBXNativeTarget "Dai-Jishow-Watch" */;
+			buildPhases = (
+				S30000010000000000000001 /* Sources */,
+				F30000020000000000000002 /* Frameworks */,
+				R30000010000000000000001 /* Resources */,
+				E30000010000000000000001 /* Embed Frameworks */,
+				P30000010000000000000001 /* Bundle Offline Corpus (build/daijishow.db) */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D30000010000000000000001 /* PBXTargetDependency */,
+				D30000010000000000000002 /* PBXTargetDependency */,
+			);
+			name = "Dai-Jishow-Watch";
+			productName = DaiJishowWatch;
+			productReference = F10000030000000000000099 /* DaiJishowWatch.app */;
+			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		3BA39E0C2E44CE79075FB8BD = {
+		3BA39E0C2E44CE79075FB8BD /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 2600;
 			};
-			buildConfigurationList = 137BD98A1A8EDE37FBFDD3CF;
+			buildConfigurationList = 137BD98A1A8EDE37FBFDD3CF /* Build configuration list for PBXProject "DaiJishow" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (en, Base);
+			knownRegions = (
+				en,
+				Base,
+			);
 			mainGroup = 5994AD8779C31B215CABFA9D;
-			productRefGroup = 2FF95B73491F5FC9AC7BF8F9;
+			productRefGroup = 2FF95B73491F5FC9AC7BF8F9 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				64AF879D865BBCFB4C5E4A2A,
-				T20000010000000000000001,
-				T30000010000000000000001,
-				8B0ECFA29B022C4A8EA6A87B,
-				D6D12E602DD267EEA61A5D31,
-				8CFC618062B24D2A92D8C13C,
-				E1F2A3B4C5D6E7F809010005,
+				64AF879D865BBCFB4C5E4A2A /* Dai-Jishow */,
+				T20000010000000000000001 /* Dai-Jishow-iOS */,
+				T30000010000000000000001 /* Dai-Jishow-Watch */,
+				8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */,
+				D6D12E602DD267EEA61A5D31 /* DaiJishowCore */,
+				8CFC618062B24D2A92D8C13C /* DaiJishowMorphTests */,
+				E1F2A3B4C5D6E7F809010005 /* DaiJishowAppTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		E0FE12A947A2590908AF1E58 = {
+		E0FE12A947A2590908AF1E58 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7D6EB2F77287A4C18A994AED,
-				C4D8E9F01A2B3C4D5E6F7001,
-				C4D8E9F01A2B3C4D5E6F7002,
-				C4D8E9F01A2B3C4D5E6F7003,
+				7D6EB2F77287A4C18A994AED /* DaiJishow.icon in Resources */,
+				C4D8E9F01A2B3C4D5E6F7001 /* PrivacyInfo.xcprivacy in Resources */,
+				C4D8E9F01A2B3C4D5E6F7002 /* LICENSE in Resources */,
+				C4D8E9F01A2B3C4D5E6F7003 /* NOTICE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		R20000010000000000000001 = {
+		R20000010000000000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B20000010000000000000010,
-				B20000010000000000000011,
-				B20000010000000000000012,
-				B20000010000000000000013,
+				B20000010000000000000010 /* DaiJishow.icon in Resources */,
+				B20000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
+				B20000010000000000000012 /* LICENSE in Resources */,
+				B20000010000000000000013 /* NOTICE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		R30000010000000000000001 = {
+		R30000010000000000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B30000010000000000000010,
-				B30000010000000000000011,
-				B30000010000000000000012,
-				B30000010000000000000013,
+				B30000010000000000000010 /* DaiJishow.icon in Resources */,
+				B30000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
+				B30000010000000000000012 /* LICENSE in Resources */,
+				B30000010000000000000013 /* NOTICE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		05A4CC4C4DBE40CA659E3AE0 = {
+		05A4CC4C4DBE40CA659E3AE0 /* Bundle Offline Corpus (build/daijishow.db) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
-			files = ();
-			inputPaths = ();
+			files = (
+			);
+			inputPaths = (
+			);
 			name = "Bundle Offline Corpus (build/daijishow.db)";
-			outputPaths = ();
+			outputPaths = (
+			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = "/bin/bash";
+			shellPath = /bin/bash;
 			shellScript = "DB_SRC=\"${SRCROOT}/build/daijishow.db\"\nRES_DIR=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nif [ -f \"$DB_SRC\" ]; then\n  mkdir -p \"$RES_DIR\"\n  if [ -L \"$RES_DIR/daijishow.db\" ]; then\n    rm -f \"$RES_DIR/daijishow.db\"\n  fi\n  if [ ! -f \"$RES_DIR/daijishow.db\" ] || [ \"$DB_SRC\" -nt \"$RES_DIR/daijishow.db\" ]; then\n    cp -c \"$DB_SRC\" \"$RES_DIR/daijishow.db\" 2>/dev/null || cp -f \"$DB_SRC\" \"$RES_DIR/daijishow.db\"\n  fi\nfi\n";
 		};
-		P20000010000000000000001 = {
+		P20000010000000000000001 /* Bundle Offline Corpus (build/daijishow.db) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
-			files = ();
-			inputPaths = ();
+			files = (
+			);
+			inputPaths = (
+			);
 			name = "Bundle Offline Corpus (build/daijishow.db)";
-			outputPaths = ();
+			outputPaths = (
+			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = "/bin/bash";
+			shellPath = /bin/bash;
 			shellScript = "DB_SRC=\"${SRCROOT}/build/daijishow.db\"\nRES_DIR=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nif [ -f \"$DB_SRC\" ]; then\n  mkdir -p \"$RES_DIR\"\n  if [ -L \"$RES_DIR/daijishow.db\" ]; then\n    rm -f \"$RES_DIR/daijishow.db\"\n  fi\n  if [ ! -f \"$RES_DIR/daijishow.db\" ] || [ \"$DB_SRC\" -nt \"$RES_DIR/daijishow.db\" ]; then\n    cp -c \"$DB_SRC\" \"$RES_DIR/daijishow.db\" 2>/dev/null || cp -f \"$DB_SRC\" \"$RES_DIR/daijishow.db\"\n  fi\nfi\n";
 		};
-		P30000010000000000000001 = {
+		P30000010000000000000001 /* Bundle Offline Corpus (build/daijishow.db) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
-			files = ();
-			inputPaths = ();
+			files = (
+			);
+			inputPaths = (
+			);
 			name = "Bundle Offline Corpus (build/daijishow.db)";
-			outputPaths = ();
+			outputPaths = (
+			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = "/bin/bash";
+			shellPath = /bin/bash;
 			shellScript = "DB_SRC=\"${SRCROOT}/build/daijishow.db\"\nRES_DIR=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nif [ -f \"$DB_SRC\" ]; then\n  mkdir -p \"$RES_DIR\"\n  if [ -L \"$RES_DIR/daijishow.db\" ]; then\n    rm -f \"$RES_DIR/daijishow.db\"\n  fi\n  if [ ! -f \"$RES_DIR/daijishow.db\" ] || [ \"$DB_SRC\" -nt \"$RES_DIR/daijishow.db\" ]; then\n    cp -c \"$DB_SRC\" \"$RES_DIR/daijishow.db\" 2>/dev/null || cp -f \"$DB_SRC\" \"$RES_DIR/daijishow.db\"\n  fi\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		F26CCB7194792D6DEE26F5D4 = {
+		2F4A4D938383C1FB1080A815 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C401807E702ECE45632EE8ED,
-				C222A48A256A2F997F42499E,
-				A9CB377AC11919AF8D062B09,
-				8C2E04BAC85E76A6A0F0482C,
-				B173D91399D87DBED33A9527,
+				A6CC693C49E60CD9B4E1E0F1 /* AdaptiveControls.swift in Sources */,
+				B10000010000000000000001 /* DaiJishowCredits.swift in Sources */,
+				712103DDD68438AC276C98B3 /* AppChrome.swift in Sources */,
+				304BFE3EFDBCFB8AD1D0380B /* DaiJishowMacApp.swift in Sources */,
+				331B2A4FB7E13792DD70A331 /* EngineBridge.swift in Sources */,
+				48AA3E2FE7E0F00A9239BA2D /* GlassViews.swift in Sources */,
+				E7F9E1725F70EC895089CEC1 /* RadicalCatalog.swift in Sources */,
+				30ACEE97ED819A35516F3CC6 /* SpeechEngine.swift in Sources */,
+				4FB38500B418294F6943AE73 /* StudyLibraryView.swift in Sources */,
+				B7759C91BE68A78A6BA2F50F /* StudyStore.swift in Sources */,
+				3A636C08F1F0185EA25FF209 /* ThemeTokens.swift in Sources */,
+				7DE33E5F2FFDA973FC97830F /* WindowChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AEC1EAE9FEC68677531DA975 = {
+		AEC1EAE9FEC68677531DA975 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5227CD153723A23820DB2DC2,
-				0181911F50404336C7FF1232,
-				A75A9D9BF91C465F969830B8,
-				A21A4DA3D2429D809A8E2EA5,
-				56E6D0A9A79C3E62DBE70D8F,
-				B4C8D9E0F1A2B3C4D5E6F703,
+				5227CD153723A23820DB2DC2 /* InflectionForm.swift in Sources */,
+				0181911F50404336C7FF1232 /* KanaNormalizer.swift in Sources */,
+				A75A9D9BF91C465F969830B8 /* Morph.swift in Sources */,
+				A21A4DA3D2429D809A8E2EA5 /* PitchAccentContour.swift in Sources */,
+				56E6D0A9A79C3E62DBE70D8F /* StudyExport.swift in Sources */,
+				B4C8D9E0F1A2B3C4D5E6F703 /* StudyStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		2F4A4D938383C1FB1080A815 = {
+		C9F95600793135D020BEF290 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A6CC693C49E60CD9B4E1E0F1,
-				B10000010000000000000001,
-				712103DDD68438AC276C98B3,
-				304BFE3EFDBCFB8AD1D0380B,
-				331B2A4FB7E13792DD70A331,
-				48AA3E2FE7E0F00A9239BA2D,
-				E7F9E1725F70EC895089CEC1,
-				30ACEE97ED819A35516F3CC6,
-				4FB38500B418294F6943AE73,
-				B7759C91BE68A78A6BA2F50F,
-				3A636C08F1F0185EA25FF209,
-				7DE33E5F2FFDA973FC97830F,
+				992C19E921147DB99F3DF3E9 /* ConjugationTests.swift in Sources */,
+				F859D9802C151B6573AE2987 /* PitchContourTests.swift in Sources */,
+				2B6DAD1BC0CFEEC9E6B70363 /* SenseTagsTests.swift in Sources */,
+				BCE9E6004A92E4E34184271D /* StudyExportTests.swift in Sources */,
+				B4C8D9E0F1A2B3C4D5E6F704 /* StudyStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		S20000010000000000000001 = {
+		E1F2A3B4C5D6E7F809010006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B20000010000000000000001,
-				B20000010000000000000002,
-				B20000010000000000000003,
-				B20000010000000000000004,
-				B20000010000000000000005,
-				B20000010000000000000006,
-				B20000010000000000000007,
-				B20000010000000000000017,
-				B20000010000000000000018,
-				B20000010000000000000019,
+				E1F2A3B4C5D6E7F809010001 /* DaiJishowAppTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		S30000010000000000000001 = {
+		F26CCB7194792D6DEE26F5D4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B30000010000000000000001,
-				B30000010000000000000002,
-				B30000010000000000000003,
-				B30000010000000000000004,
-				B30000010000000000000005,
-				B30000010000000000000006,
-				B30000010000000000000007,
+				C401807E702ECE45632EE8ED /* dj_capi.cpp in Sources */,
+				C222A48A256A2F997F42499E /* storage.cpp in Sources */,
+				A9CB377AC11919AF8D062B09 /* romaji.cpp in Sources */,
+				8C2E04BAC85E76A6A0F0482C /* fisheye.cpp in Sources */,
+				B173D91399D87DBED33A9527 /* session_state.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C9F95600793135D020BEF290 = {
+		S20000010000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				992C19E921147DB99F3DF3E9,
-				F859D9802C151B6573AE2987,
-				2B6DAD1BC0CFEEC9E6B70363,
-				BCE9E6004A92E4E34184271D,
-				B4C8D9E0F1A2B3C4D5E6F704,
+				B20000010000000000000001 /* AdaptiveControls.swift in Sources */,
+				B20000010000000000000002 /* DaiJishowCredits.swift in Sources */,
+				B20000010000000000000003 /* EngineBridge.swift in Sources */,
+				B20000010000000000000004 /* RadicalCatalog.swift in Sources */,
+				B20000010000000000000005 /* SpeechEngine.swift in Sources */,
+				B20000010000000000000006 /* ThemeTokens.swift in Sources */,
+				B20000010000000000000007 /* DaiJishowIOSApp.swift in Sources */,
+				B20000010000000000000017 /* AppChrome.swift in Sources */,
+				B20000010000000000000018 /* GlassViews.swift in Sources */,
+				B20000010000000000000019 /* StudyLibraryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E1F2A3B4C5D6E7F809010006 = {
+		S30000010000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E1F2A3B4C5D6E7F809010001,
+				B30000010000000000000001 /* AdaptiveControls.swift in Sources */,
+				B30000010000000000000002 /* DaiJishowCredits.swift in Sources */,
+				B30000010000000000000003 /* EngineBridge.swift in Sources */,
+				B30000010000000000000004 /* RadicalCatalog.swift in Sources */,
+				B30000010000000000000005 /* SpeechEngine.swift in Sources */,
+				B30000010000000000000006 /* ThemeTokens.swift in Sources */,
+				B30000010000000000000007 /* DaiJishowWatchApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		F146C74439F4421D034C0F9C = {
+		385BB989EB1569D8FD98DD6C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = D6D12E602DD267EEA61A5D31;
-			targetProxy = BFB323DC38181E4D65F797DA;
+			target = 8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */;
+			targetProxy = D3426ED18671CD2F80B183B9 /* PBXContainerItemProxy */;
 		};
-		385BB989EB1569D8FD98DD6C = {
+		C416A1841837887DCF6C43C9 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 8B0ECFA29B022C4A8EA6A87B;
-			targetProxy = D3426ED18671CD2F80B183B9;
+			target = 8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */;
+			targetProxy = 87CBAC0D5B86FEBF706B34D2 /* PBXContainerItemProxy */;
 		};
-		D20000010000000000000001 = {
+		D20000010000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = D6D12E602DD267EEA61A5D31;
-			targetProxy = C20000010000000000000001;
+			target = D6D12E602DD267EEA61A5D31 /* DaiJishowCore */;
+			targetProxy = C20000010000000000000001 /* PBXContainerItemProxy */;
 		};
-		D20000010000000000000002 = {
+		D20000010000000000000002 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 8B0ECFA29B022C4A8EA6A87B;
-			targetProxy = C20000010000000000000002;
+			target = 8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */;
+			targetProxy = C20000010000000000000002 /* PBXContainerItemProxy */;
 		};
-		D30000010000000000000001 = {
+		D30000010000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = D6D12E602DD267EEA61A5D31;
-			targetProxy = C30000010000000000000001;
+			target = D6D12E602DD267EEA61A5D31 /* DaiJishowCore */;
+			targetProxy = C30000010000000000000001 /* PBXContainerItemProxy */;
 		};
-		D30000010000000000000002 = {
+		D30000010000000000000002 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 8B0ECFA29B022C4A8EA6A87B;
-			targetProxy = C30000010000000000000002;
+			target = 8B0ECFA29B022C4A8EA6A87B /* DaiJishowMorph */;
+			targetProxy = C30000010000000000000002 /* PBXContainerItemProxy */;
 		};
-		C416A1841837887DCF6C43C9 = {
+		E1F2A3B4C5D6E7F809010007 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 8B0ECFA29B022C4A8EA6A87B;
-			targetProxy = 87CBAC0D5B86FEBF706B34D2;
+			target = 64AF879D865BBCFB4C5E4A2A /* Dai-Jishow */;
+			targetProxy = E1F2A3B4C5D6E7F809010003 /* PBXContainerItemProxy */;
 		};
-		E1F2A3B4C5D6E7F809010007 = {
+		F146C74439F4421D034C0F9C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 64AF879D865BBCFB4C5E4A2A;
-			targetProxy = E1F2A3B4C5D6E7F809010003;
+			target = D6D12E602DD267EEA61A5D31 /* DaiJishowCore */;
+			targetProxy = BFB323DC38181E4D65F797DA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		C78557EE61E984F79822C04A = {
+		271B8318053A345DAC214376 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
+				CODE_SIGN_ENTITLEMENTS = "platform-apple/macOS/DaiJishow.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/core/include",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = "Dai-Jishow";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dai-Jishow Contributors. Code: MIT; Corpus: CC BY-SA 4.0 / 3.0 & CC BY 2.0.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac;
+				PRODUCT_NAME = "Dai-Jishow";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
+			};
+			name = Debug;
+		};
+		2CE18C6B2D6CC082964D8221 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEFINES_MODULE = YES;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
+			};
+			name = Debug;
+		};
+		3289AD4E3ED5427B9D34E8B1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+			};
+			name = Debug;
+		};
+		8156F264F4ABF2508F7E256E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/core",
+					"$(SRCROOT)/core/include",
+				);
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-O3",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(inherited)",
+					"-O3",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
+			};
+			name = Debug;
+		};
+		83D3EB6C5F4629BF1E16BBFE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEFINES_MODULE = YES;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
+			};
+			name = Release;
+		};
+		A2BD4384CA3E51B4BC1746E1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
+				CODE_SIGN_ENTITLEMENTS = "platform-apple/macOS/DaiJishow.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/core/include",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = "Dai-Jishow";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dai-Jishow Contributors. Code: MIT; Corpus: CC BY-SA 4.0 / 3.0 & CC BY 2.0.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac;
+				PRODUCT_NAME = "Dai-Jishow";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
+			};
+			name = Release;
+		};
+		B3A74F7126E4951F0E2009F5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.2.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		B923B3A62F2C586FDF96884F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+			};
+			name = Release;
+		};
+		C5B5E79FC0F8875FBE8A7B30 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/core",
+					"$(SRCROOT)/core/include",
+				);
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-O3",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(inherited)",
+					"-O3",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
+			};
+			name = Release;
+		};
+		C78557EE61E984F79822C04A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_TESTABILITY = YES;
@@ -798,188 +1034,60 @@
 			};
 			name = Debug;
 		};
-		B3A74F7126E4951F0E2009F5 = {
+		E1F2A3B4C5D6E7F809010008 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
-				CLANG_CXX_LIBRARY = "libc++";
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_IDENTITY = "-";
-				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.0;
-				SDKROOT = auto;
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_VERSION = 5.0;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Release;
-		};
-		8156F264F4ABF2508F7E256E = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				EXECUTABLE_PREFIX = lib;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core",
-					"$(SRCROOT)/core/include",
-				);
-				OTHER_CFLAGS = (
-					"$(inherited)",
-					"-O3",
-				);
-				OTHER_CPLUSPLUSFLAGS = (
-					"$(inherited)",
-					"-O3",
-				);
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
-			};
-			name = Debug;
-		};
-		C5B5E79FC0F8875FBE8A7B30 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				EXECUTABLE_PREFIX = lib;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core",
-					"$(SRCROOT)/core/include",
-				);
-				OTHER_CFLAGS = (
-					"$(inherited)",
-					"-O3",
-				);
-				OTHER_CPLUSPLUSFLAGS = (
-					"$(inherited)",
-					"-O3",
-				);
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
-			};
-			name = Release;
-		};
-		2CE18C6B2D6CC082964D8221 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				DEFINES_MODULE = YES;
-				DYLIB_COMPATIBILITY_VERSION = 1;
-				DYLIB_CURRENT_VERSION = 1;
-				DYLIB_INSTALL_NAME_BASE = "@rpath";
-				ENABLE_MODULE_VERIFIER = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
-			};
-			name = Debug;
-		};
-		83D3EB6C5F4629BF1E16BBFE = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				DEFINES_MODULE = YES;
-				DYLIB_COMPATIBILITY_VERSION = 1;
-				DYLIB_CURRENT_VERSION = 1;
-				DYLIB_INSTALL_NAME_BASE = "@rpath";
-				ENABLE_MODULE_VERIFIER = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator watchos watchsimulator";
-			};
-			name = Release;
-		};
-		271B8318053A345DAC214376 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
-				CODE_SIGN_ENTITLEMENTS = "platform-apple/macOS/DaiJishow.entitlements";
-				COMBINE_HIDPI_IMAGES = YES;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(SRCROOT)/core/include",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = "Dai-Jishow";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dai-Jishow Contributors. Code: MIT; Corpus: CC BY-SA 4.0 / 3.0 & CC BY 2.0.";
-				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-					"-lc++",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac;
-				PRODUCT_NAME = "Dai-Jishow";
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dai-Jishow.app/Contents/MacOS/Dai-Jishow";
 			};
 			name = Debug;
 		};
-		A2BD4384CA3E51B4BC1746E1 = {
+		E1F2A3B4C5D6E7F809010009 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
-				CODE_SIGN_ENTITLEMENTS = "platform-apple/macOS/DaiJishow.entitlements";
-				COMBINE_HIDPI_IMAGES = YES;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(SRCROOT)/core/include",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = "Dai-Jishow";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dai-Jishow Contributors. Code: MIT; Corpus: CC BY-SA 4.0 / 3.0 & CC BY 2.0.";
-				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-					"-lc++",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac;
-				PRODUCT_NAME = "Dai-Jishow";
+				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dai-Jishow.app/Contents/MacOS/Dai-Jishow";
 			};
 			name = Release;
 		};
-		K20000010000000000000001 = {
+		K20000010000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
 				CODE_SIGN_ENTITLEMENTS = "platform-apple/iOS/DaiJishowIOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1006,21 +1114,22 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.ios;
 				PRODUCT_NAME = DaiJishowIOS;
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
-		K20000010000000000000002 = {
+		K20000010000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
 				CODE_SIGN_ENTITLEMENTS = "platform-apple/iOS/DaiJishowIOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1047,21 +1156,22 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.ios;
 				PRODUCT_NAME = DaiJishowIOS;
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
-		K30000010000000000000001 = {
+		K30000010000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
 				CODE_SIGN_ENTITLEMENTS = "platform-apple/watchOS/DaiJishowWatch.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1085,20 +1195,20 @@
 				PRODUCT_NAME = DaiJishowWatch;
 				SDKROOT = watchos;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Debug;
 		};
-		K30000010000000000000002 = {
+		K30000010000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = DaiJishow;
 				CODE_SIGN_ENTITLEMENTS = "platform-apple/watchOS/DaiJishowWatch.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7BSZ5WMSQC;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1122,178 +1232,88 @@
 				PRODUCT_NAME = DaiJishowWatch;
 				SDKROOT = watchos;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/core/include";
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Release;
-		};
-		3289AD4E3ED5427B9D34E8B1 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/../Frameworks",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
-			};
-			name = Debug;
-		};
-		B923B3A62F2C586FDF96884F = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/../Frameworks",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.morph.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
-			};
-			name = Release;
-		};
-		E1F2A3B4C5D6E7F809010008 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dai-Jishow.app/Contents/MacOS/Dai-Jishow";
-			};
-			name = Debug;
-		};
-		E1F2A3B4C5D6E7F809010009 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@loader_path/../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.daijishow.mac.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = macosx;
-				SWIFT_INCLUDE_PATHS = (
-					"$(inherited)",
-					"$(SRCROOT)/core/include",
-				);
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dai-Jishow.app/Contents/MacOS/Dai-Jishow";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		137BD98A1A8EDE37FBFDD3CF = {
+		137BD98A1A8EDE37FBFDD3CF /* Build configuration list for PBXProject "DaiJishow" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				C78557EE61E984F79822C04A,
-				B3A74F7126E4951F0E2009F5,
+				C78557EE61E984F79822C04A /* Debug */,
+				B3A74F7126E4951F0E2009F5 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		DE4AE24DF20E82B4F9790C98 = {
+		19533F53AEAA1C4A7BCF32B4 /* Build configuration list for PBXNativeTarget "Dai-Jishow" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				8156F264F4ABF2508F7E256E,
-				C5B5E79FC0F8875FBE8A7B30,
+				271B8318053A345DAC214376 /* Debug */,
+				A2BD4384CA3E51B4BC1746E1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		A0325E678E68468FDD6E0375 = {
+		7D231D01A46E6EB57C64B68A /* Build configuration list for PBXNativeTarget "DaiJishowMorphTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2CE18C6B2D6CC082964D8221,
-				83D3EB6C5F4629BF1E16BBFE,
+				3289AD4E3ED5427B9D34E8B1 /* Debug */,
+				B923B3A62F2C586FDF96884F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		19533F53AEAA1C4A7BCF32B4 = {
+		A0325E678E68468FDD6E0375 /* Build configuration list for PBXNativeTarget "DaiJishowMorph" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				271B8318053A345DAC214376,
-				A2BD4384CA3E51B4BC1746E1,
+				2CE18C6B2D6CC082964D8221 /* Debug */,
+				83D3EB6C5F4629BF1E16BBFE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		L20000010000000000000001 = {
+		DE4AE24DF20E82B4F9790C98 /* Build configuration list for PBXNativeTarget "DaiJishowCore" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				K20000010000000000000001,
-				K20000010000000000000002,
+				8156F264F4ABF2508F7E256E /* Debug */,
+				C5B5E79FC0F8875FBE8A7B30 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		L30000010000000000000001 = {
+		E1F2A3B4C5D6E7F80901000A /* Build configuration list for PBXNativeTarget "DaiJishowAppTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				K30000010000000000000001,
-				K30000010000000000000002,
+				E1F2A3B4C5D6E7F809010008 /* Debug */,
+				E1F2A3B4C5D6E7F809010009 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		7D231D01A46E6EB57C64B68A = {
+		L20000010000000000000001 /* Build configuration list for PBXNativeTarget "Dai-Jishow-iOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				3289AD4E3ED5427B9D34E8B1,
-				B923B3A62F2C586FDF96884F,
+				K20000010000000000000001 /* Debug */,
+				K20000010000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		E1F2A3B4C5D6E7F80901000A = {
+		L30000010000000000000001 /* Build configuration list for PBXNativeTarget "Dai-Jishow-Watch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				E1F2A3B4C5D6E7F809010008,
-				E1F2A3B4C5D6E7F809010009,
+				K30000010000000000000001 /* Debug */,
+				K30000010000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
-
 	};
-	rootObject = 3BA39E0C2E44CE79075FB8BD;
+	rootObject = 3BA39E0C2E44CE79075FB8BD /* Project object */;
 }
