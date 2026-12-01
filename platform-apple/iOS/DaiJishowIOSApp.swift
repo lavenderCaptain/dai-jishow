@@ -405,6 +405,7 @@ struct IOSWorkspaceView: View {
     @ViewBuilder
     private func regularTopBar(availableWidth: CGFloat, highContrast: Bool) -> some View {
         let navCompact = availableWidth < 1100
+        let hideNamesLabel = availableWidth < 800
         let showRecallSegmented = availableWidth >= 1420
         let maxRecentKanji = availableWidth >= 1340 ? 4 : (availableWidth >= 1160 ? 3 : (availableWidth >= 960 ? 2 : 0))
         let showSearchPrefixBadge = availableWidth >= 980 || !engine.searchQuery.isEmpty
@@ -542,7 +543,11 @@ struct IOSWorkspaceView: View {
                         }
                         .padding(.horizontal, 9)
                         .frame(height: 32)
-                        .frame(minWidth: 112, idealWidth: availableWidth >= 1280 ? 185 : 150, maxWidth: availableWidth >= 1280 ? 220 : 170)
+                        .frame(
+                            minWidth: hideNamesLabel ? 96 : 112,
+                            idealWidth: availableWidth >= 1280 ? 185 : 150,
+                            maxWidth: availableWidth >= 1280 ? 220 : 170
+                        )
                         .background(
                             Capsule(style: .continuous)
                                 .fill(pillFill)
@@ -669,11 +674,13 @@ struct IOSWorkspaceView: View {
                         HStack(spacing: 4) {
                             Image(systemName: engine.includeNames ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
                                 .font(.caption)
-                            Text("Names")
-                                .font(.caption.weight(.medium))
+                            if !hideNamesLabel {
+                                Text("Names")
+                                    .font(.caption.weight(.medium))
+                            }
                         }
                         .foregroundStyle(engine.includeNames ? Color.accentColor : .primary)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, hideNamesLabel ? 8 : 9)
                         .frame(height: 32)
                         .background(
                             Capsule().fill(
@@ -929,42 +936,41 @@ struct IOSWorkspaceView: View {
                 .frame(height: 38)
                 .djGlassCapsule(interactive: true)
 
-                // Tappable Omni-Search trigger capsule
-                Button {
-                    openCompactSearch()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
-                        Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
-                            .font(.subheadline)
-                            .foregroundStyle(hasQuery ? .primary : .secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        if !engine.searchQuery.isEmpty {
-                            Button {
-                                engine.searchQuery = ""
-                                engine.searchResults = []
-                                engine.englishMatches = []
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .djAccessibleControl(label: "Clear search")
+                // Tappable Omni-Search trigger capsule (inner Clear button stays independent)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                    Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
+                        .font(.subheadline)
+                        .foregroundStyle(hasQuery ? .primary : .secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if !engine.searchQuery.isEmpty {
+                        Button {
+                            engine.searchQuery = ""
+                            engine.searchResults = []
+                            engine.englishMatches = []
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Clear search")
                     }
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .contentShape(Capsule())
+                .onTapGesture {
+                    openCompactSearch()
+                }
                 .djGlassCapsule(interactive: true)
-                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search")
+                .accessibilityElement(children: .contain)
+                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search", isButton: true)
 
                 // Tools / Recall / Names / Recent / Settings Menu
                 let toolsHighlighted = engine.recallMode != .full || engine.includeNames || engine.namesToggleFlash
@@ -1101,46 +1107,45 @@ struct IOSWorkspaceView: View {
                 .djGlassCapsule(interactive: true)
                 .fixedSize()
 
-                // Compact Search capsule
-                Button {
-                    openCompactSearch()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
-                        Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
-                            .font(.caption)
-                            .foregroundStyle(hasQuery ? .primary : .secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        if !engine.searchQuery.isEmpty {
-                            Button {
-                                engine.searchQuery = ""
-                                engine.searchResults = []
-                                engine.englishMatches = []
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .djAccessibleControl(label: "Clear search")
+                // Compact Search capsule (inner Clear button stays independent)
+                HStack(spacing: 5) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    let hasQuery = !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+                    Text(hasQuery ? engine.searchQuery : "Search kanji, kana…")
+                        .font(.caption)
+                        .foregroundStyle(hasQuery ? .primary : .secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if !engine.searchQuery.isEmpty {
+                        Button {
+                            engine.searchQuery = ""
+                            engine.searchResults = []
+                            engine.englishMatches = []
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        .buttonStyle(.plain)
+                        .djAccessibleControl(label: "Clear search")
                     }
-                    .padding(.horizontal, 10)
-                    .frame(
-                        minWidth: isFisheye ? 98 : 180,
-                        idealWidth: isFisheye ? 148 : 300,
-                        maxWidth: isFisheye ? 172 : .infinity
-                    )
-                    .frame(height: 32)
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 10)
+                .frame(
+                    minWidth: isFisheye ? 98 : 180,
+                    idealWidth: isFisheye ? 148 : 300,
+                    maxWidth: isFisheye ? 172 : .infinity
+                )
+                .frame(height: 32)
+                .contentShape(Capsule())
+                .onTapGesture {
+                    openCompactSearch()
+                }
                 .djGlassCapsule(interactive: true)
-                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search")
+                .accessibilityElement(children: .contain)
+                .djAccessibleControl(label: "Omni-Search", hint: "Open full-screen dictionary search", isButton: true)
 
                 if isFisheye {
                     Spacer(minLength: 0)
@@ -1408,7 +1413,7 @@ struct IOSWorkspaceView: View {
                             .background(Capsule().fill(Color.accentColor.opacity(0.18)))
                     }
                     .buttonStyle(.plain)
-                    .frame(maxWidth: 88, alignment: .leading)
+                    .frame(maxWidth: workspaceWidth < 740 ? 64 : 88, alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
                 }
                 .fixedSize()
@@ -1562,12 +1567,14 @@ struct IOSWorkspaceView: View {
         .djGlassCapsule()
     }
 
+    @ViewBuilder
     private func compactScreenDock(highContrast: Bool) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    compactDockButton(
-                        id: ActiveScreenKind.fisheye,
+        let useEqualWidthTabs = workspaceWidth > 0 && workspaceWidth < 520
+
+        Group {
+            if useEqualWidthTabs {
+                HStack(spacing: 2) {
+                    compactPortraitTabItem(
                         title: "Fisheye",
                         systemImage: "circle.hexagongrid.fill",
                         isActive: engine.activeScreen == .fisheye
@@ -1576,8 +1583,7 @@ struct IOSWorkspaceView: View {
                         engine.openFisheye(codepoint: cp)
                     }
 
-                    compactDockButton(
-                        id: ActiveScreenKind.kanjiLookup,
+                    compactPortraitTabItem(
                         title: "Index",
                         systemImage: "character.book.closed.fill",
                         isActive: engine.activeScreen == .kanjiLookup
@@ -1585,8 +1591,7 @@ struct IOSWorkspaceView: View {
                         engine.openKanjiLookup()
                     }
 
-                    compactDockButton(
-                        id: ActiveScreenKind.radicalBuilder,
+                    compactPortraitTabItem(
                         title: "Radicals",
                         systemImage: "puzzlepiece.extension.fill",
                         isActive: engine.activeScreen == .radicalBuilder
@@ -1594,8 +1599,7 @@ struct IOSWorkspaceView: View {
                         engine.openRadicalBuilder()
                     }
 
-                    compactDockButton(
-                        id: ActiveScreenKind.wordCosmos,
+                    compactPortraitTabItem(
                         title: "Cloud",
                         systemImage: "sparkles",
                         isActive: engine.activeScreen == .wordCosmos
@@ -1603,8 +1607,7 @@ struct IOSWorkspaceView: View {
                         engine.openWordCosmos()
                     }
 
-                    compactDockButton(
-                        id: ActiveScreenKind.compoundKanji,
+                    compactPortraitTabItem(
                         title: "Compounds",
                         systemImage: "square.split.2x2.fill",
                         isActive: engine.activeScreen == .compoundKanji
@@ -1612,8 +1615,7 @@ struct IOSWorkspaceView: View {
                         engine.openCompoundKanji()
                     }
 
-                    compactDockButton(
-                        id: ActiveScreenKind.studyLibrary,
+                    compactPortraitTabItem(
                         title: "Decks",
                         systemImage: "star.square.on.square.fill",
                         badgeCount: engine.studyStore.totalSavedCount,
@@ -1622,17 +1624,132 @@ struct IOSWorkspaceView: View {
                         engine.openStudyLibrary()
                     }
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 5)
-            }
-            .onChange(of: engine.activeScreen) { _, newScreen in
-                djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
-                    proxy.scrollTo(newScreen, anchor: .center)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            compactDockButton(
+                                id: ActiveScreenKind.fisheye,
+                                title: "Fisheye",
+                                systemImage: "circle.hexagongrid.fill",
+                                isActive: engine.activeScreen == .fisheye
+                            ) {
+                                let cp = engine.activeKanji?.codepoint ?? engine.recentKanji.first ?? 0x5927
+                                engine.openFisheye(codepoint: cp)
+                            }
+
+                            compactDockButton(
+                                id: ActiveScreenKind.kanjiLookup,
+                                title: "Index",
+                                systemImage: "character.book.closed.fill",
+                                isActive: engine.activeScreen == .kanjiLookup
+                            ) {
+                                engine.openKanjiLookup()
+                            }
+
+                            compactDockButton(
+                                id: ActiveScreenKind.radicalBuilder,
+                                title: "Radicals",
+                                systemImage: "puzzlepiece.extension.fill",
+                                isActive: engine.activeScreen == .radicalBuilder
+                            ) {
+                                engine.openRadicalBuilder()
+                            }
+
+                            compactDockButton(
+                                id: ActiveScreenKind.wordCosmos,
+                                title: "Cloud",
+                                systemImage: "sparkles",
+                                isActive: engine.activeScreen == .wordCosmos
+                            ) {
+                                engine.openWordCosmos()
+                            }
+
+                            compactDockButton(
+                                id: ActiveScreenKind.compoundKanji,
+                                title: "Compounds",
+                                systemImage: "square.split.2x2.fill",
+                                isActive: engine.activeScreen == .compoundKanji
+                            ) {
+                                engine.openCompoundKanji()
+                            }
+
+                            compactDockButton(
+                                id: ActiveScreenKind.studyLibrary,
+                                title: "Decks",
+                                systemImage: "star.square.on.square.fill",
+                                badgeCount: engine.studyStore.totalSavedCount,
+                                isActive: engine.activeScreen == .studyLibrary
+                            ) {
+                                engine.openStudyLibrary()
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 5)
+                    }
+                    .onChange(of: engine.activeScreen) { _, newScreen in
+                        djWithAnimation(reduceMotion, .easeOut(duration: 0.2)) {
+                            proxy.scrollTo(newScreen, anchor: .center)
+                        }
+                    }
                 }
             }
         }
         .djGlassCapsule(interactive: true)
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.14), radius: 10, x: 0, y: 4)
+    }
+
+    private func compactPortraitTabItem(
+        title: String,
+        systemImage: String,
+        badgeCount: Int = 0,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13.5, weight: isActive ? .semibold : .medium))
+                        .frame(height: 16)
+
+                    if badgeCount > 0 {
+                        Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
+                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 0.5)
+                            .background(
+                                Capsule().fill(isActive ? Color.white : Color.accentColor)
+                            )
+                            .foregroundStyle(isActive ? Color.accentColor : Color.white)
+                            .offset(x: 11, y: -4)
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 9.5, weight: isActive ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(isActive ? .white : .primary)
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .background(
+                Capsule().fill(isActive ? Color.accentColor : Color.clear)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .djAccessibleControl(
+            label: title,
+            value: badgeCount > 0 ? "\(badgeCount) saved" : nil,
+            selected: isActive
+        )
     }
 
     private func compactDockButton(
@@ -1665,7 +1782,7 @@ struct IOSWorkspaceView: View {
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(isActive ? .white : .primary)
-            .padding(.horizontal, slim ? 8 : 11)
+            .padding(.horizontal, slim ? 7 : 11)
             .frame(height: slim ? 27 : 34)
             .background(
                 Capsule().fill(isActive ? Color.accentColor : Color.clear)

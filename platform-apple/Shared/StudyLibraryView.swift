@@ -203,25 +203,26 @@ struct StudyLibraryView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let isNarrow = geo.size.width < 880
-            let isPhone = geo.size.width < 600
+            let isPhonePortrait = geo.size.width < 600
+            let isShortHeight = geo.size.height < 500
+            let isCompactSidebar = geo.size.width < 880
             let useCompactRows = geo.size.width < 1020
             Group {
-                if isNarrow {
-                    VStack(spacing: isPhone ? 10 : 14) {
-                        decksSidebar
-                            .frame(maxHeight: isPhone ? 190 : 220)
-                        deckContentPane(compactRows: useCompactRows)
+                if isPhonePortrait {
+                    VStack(spacing: 10) {
+                        decksSidebar(compact: true)
+                            .frame(maxHeight: 190)
+                        deckContentPane(compactRows: useCompactRows, compactPadding: true)
                     }
                 } else {
-                    HStack(alignment: .top, spacing: 18) {
-                        decksSidebar
-                            .frame(width: 270)
-                        deckContentPane(compactRows: useCompactRows)
+                    HStack(alignment: .top, spacing: isShortHeight ? 12 : 18) {
+                        decksSidebar(compact: isShortHeight)
+                            .frame(width: isCompactSidebar ? (isShortHeight ? 210 : 225) : 270)
+                        deckContentPane(compactRows: useCompactRows, compactPadding: isShortHeight)
                     }
                 }
             }
-            .padding(isPhone ? 12 : 22)
+            .padding(isPhonePortrait || isShortHeight ? 12 : 22)
         }
         #if !os(macOS)
         .fileExporter(
@@ -253,9 +254,9 @@ struct StudyLibraryView: View {
 
     // MARK: - Decks List Sidebar
 
-    private var decksSidebar: some View {
+    private func decksSidebar(compact: Bool) -> some View {
         GlassCard(cornerRadius: 20, surface: .content) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: compact ? 8 : 12) {
                 HStack {
                     Label("Study Decks", systemImage: "books.vertical.fill")
                         .font(.headline.weight(.bold))
@@ -342,7 +343,7 @@ struct StudyLibraryView: View {
                     .disabled(studyStore.totalSavedCount == 0)
                 }
             }
-            .padding(16)
+            .padding(compact ? 12 : 16)
         }
     }
 
@@ -418,15 +419,17 @@ struct StudyLibraryView: View {
 
     // MARK: - Active Deck Contents
 
-    private func deckContentPane(compactRows: Bool) -> some View {
+    private func deckContentPane(compactRows: Bool, compactPadding: Bool) -> some View {
         GlassCard(cornerRadius: 20, surface: .content) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: compactPadding ? 10 : 14) {
                 if let deck = selectedDeck {
-                    HStack(spacing: 12) {
+                    WrappingHStack(alignment: .center, horizontalSpacing: 12, verticalSpacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 8) {
                                 Text(deck.name)
                                     .font(compactRows ? .title3.weight(.bold) : .title2.weight(.bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                                 if !deck.isDefault {
                                     Button {
                                         renameDeckDraft = deck.name
@@ -446,12 +449,12 @@ struct StudyLibraryView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        Spacer()
-
                         if let exportNotice {
                             Text(exportNotice)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.green)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 4)
                                 .background(Capsule().fill(Color.green.opacity(0.16)))
@@ -511,12 +514,15 @@ struct StudyLibraryView: View {
                         } label: {
                             Label(compactRows ? "Export" : "Export Deck", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, compactRows ? 12 : 14)
                                 .padding(.vertical, 8)
                                 .background(Capsule().fill(Color.accentColor))
                                 .foregroundStyle(.white)
                         }
                         .djBorderlessMenu()
+                        .fixedSize(horizontal: true, vertical: false)
                         .disabled(deck.items.isEmpty)
                     }
 
@@ -565,7 +571,7 @@ struct StudyLibraryView: View {
                     }
                 }
             }
-            .padding(compactRows ? 14 : 18)
+            .padding(compactPadding || compactRows ? 14 : 18)
         }
     }
 

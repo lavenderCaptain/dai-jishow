@@ -92,7 +92,7 @@ struct RubyWordView: View {
     var onTapKanji: ((UInt32) -> Void)?
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
+        WrappingHStack(alignment: .bottom, horizontalSpacing: 2, verticalSpacing: 4) {
             ForEach(cells) { cell in
                 let cellView = VStack(spacing: 1) {
                     Text(hideKana || cell.furigana.isEmpty ? " " : cell.furigana)
@@ -105,6 +105,8 @@ struct RubyWordView: View {
                     Text(cell.surface)
                         .font(.system(size: fontSize, weight: .bold))
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, cell.kanjiCodepoint > 0 ? 3 : 0)
                         .background {
                             if cell.kanjiCodepoint > 0 {
@@ -3566,6 +3568,7 @@ struct FisheyeGraphView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .controlSize(isPadPortrait ? .regular : .small)
                 .accessibilityLabel("Graph Mode")
                 .onChange(of: engine.fisheyeMode) { _, _ in
                     portraitScrubSide = nil
@@ -6702,9 +6705,8 @@ struct WordCosmosView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
-                    HStack(spacing: 8) {
+                    WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 6) {
                         badgeCluster
-                        Spacer(minLength: 4)
                         actionsCluster
                     }
                 }
@@ -6920,9 +6922,8 @@ struct WordCosmosView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .djGlassCapsule()
-                .fixedSize()
         }
-        .frame(maxWidth: max(1, availableWidth - (availableWidth < 640 ? 28 : 68)))
+        .frame(maxWidth: max(1, availableWidth - (availableWidth < 640 ? 20 : 32)))
         .padding(.horizontal, availableWidth < 640 ? 12 : 16)
         .padding(.vertical, 10)
         .background(
@@ -6998,9 +6999,10 @@ struct WordCosmosView: View {
 
     @ViewBuilder
     private func inspectorRibbon(availableWidth: CGFloat) -> some View {
+        let stackedRibbon = availableWidth < 680
         let compactRibbon = availableWidth < 920
         HStack(alignment: .bottom, spacing: 14) {
-            Spacer()
+            Spacer(minLength: 0)
 
             if let word = activeWord {
                 let info = CosmosTierInfo.of(word)
@@ -7010,79 +7012,92 @@ struct WordCosmosView: View {
                 let pillText = engine.wordCosmosColorMode == .prevalence
                     ? "\(info.label) • \(info.rankStr)"
                     : engine.cosmosDifficultyLabel(for: word)
-                GlassCard(cornerRadius: 18) {
-                    HStack(spacing: compactRibbon ? 10 : 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 8) {
-                                Text(word.displayHeadword)
-                                    .font(.title3.weight(.bold))
-                                    .lineLimit(1)
-                                if engine.recallMode != .hideKana && !word.kanaHead.isEmpty {
-                                    Text("(\(word.kanaHead))")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Text(pillText)
-                                    .font(.caption2.weight(.bold))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(pillColor.opacity(0.22)))
-                                    .foregroundStyle(pillColor)
-                                    .fixedSize()
-                            }
-                            if engine.recallMode != .hideGloss {
-                                Text(word.primaryGloss.isEmpty ? "Tap to open the Detailed view" : word.primaryGloss)
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
+                let infoCluster = VStack(alignment: .leading, spacing: 3) {
+                    WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
+                        Text(word.displayHeadword)
+                            .font(.title3.weight(.bold))
+                            .lineLimit(1)
+                        if engine.recallMode != .hideKana && !word.kanaHead.isEmpty {
+                            Text("(\(word.kanaHead))")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
+                        Text(pillText)
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(pillColor.opacity(0.22)))
+                            .foregroundStyle(pillColor)
+                            .fixedSize()
+                    }
+                    if engine.recallMode != .hideGloss {
+                        Text(word.primaryGloss.isEmpty ? "Tap to open the Detailed view" : word.primaryGloss)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(stackedRibbon ? 2 : 1)
+                    }
+                }
+                let actionCluster = WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 6) {
+                    SpeakerButton(
+                        text: word.kanaHead.isEmpty ? word.displayHeadword : word.kanaHead,
+                        variant: .compact,
+                        extraHelp: "Hear pronunciation"
+                    )
+                    .fixedSize()
 
-                        SpeakerButton(
-                            text: word.kanaHead.isEmpty ? word.displayHeadword : word.kanaHead,
-                            variant: .compact,
-                            extraHelp: "Hear pronunciation"
-                        )
-                        .fixedSize()
+                    BookmarkDeckControl(
+                        engine: engine,
+                        studyStore: engine.studyStore,
+                        item: engine.studyItem(for: word),
+                        compact: true
+                    )
+                    .fixedSize()
 
-                        BookmarkDeckControl(
-                            engine: engine,
-                            studyStore: engine.studyStore,
-                            item: engine.studyItem(for: word),
-                            compact: true
-                        )
-                        .fixedSize()
+                    Button {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                            engine.openWordFromCosmos(word)
+                        }
+                    } label: {
+                        Label("Detailed", systemImage: "book.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(Color.accentColor))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
 
+                    if word.firstKanjiCodepoint != nil {
                         Button {
                             withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
-                                engine.openWordFromCosmos(word)
+                                engine.pivotCosmosToKanjiFisheye(word)
                             }
                         } label: {
-                            Label("Detailed", systemImage: "book.fill")
+                            Label(compactRibbon ? "Fisheye" : "Kanji Fisheye", systemImage: "scope")
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
-                                .background(Capsule().fill(Color.accentColor))
-                                .foregroundStyle(.white)
+                                .background(Capsule().fill(Color.primary.opacity(0.14)))
                         }
                         .buttonStyle(.plain)
                         .fixedSize()
+                    }
+                }
 
-                        if word.firstKanjiCodepoint != nil {
-                            Button {
-                                withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
-                                    engine.pivotCosmosToKanjiFisheye(word)
-                                }
-                            } label: {
-                                Label(compactRibbon ? "Fisheye" : "Kanji Fisheye", systemImage: "scope")
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(Capsule().fill(Color.primary.opacity(0.14)))
+                GlassCard(cornerRadius: 18) {
+                    Group {
+                        if stackedRibbon {
+                            VStack(alignment: .leading, spacing: 10) {
+                                infoCluster
+                                actionCluster
                             }
-                            .buttonStyle(.plain)
-                            .fixedSize()
+                        } else {
+                            HStack(spacing: compactRibbon ? 10 : 12) {
+                                infoCluster
+                                actionCluster
+                            }
                         }
                     }
                     .padding(.horizontal, compactRibbon ? 14 : 18)
@@ -7091,18 +7106,19 @@ struct WordCosmosView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             } else {
                 Text("Hover or drag to preview · Tap once to select · Tap again to open Detailed")
-                    .font(.subheadline)
+                    .font(stackedRibbon ? .caption : .subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(stackedRibbon ? 2 : 1)
                     .minimumScaleFactor(0.85)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, stackedRibbon ? 14 : 16)
+                    .padding(.vertical, stackedRibbon ? 8 : 10)
                     .djGlassCapsule()
             }
 
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, availableWidth < 960 ? 20 : 64)
+        .padding(.horizontal, stackedRibbon ? 12 : (availableWidth < 960 ? 20 : 64))
         .padding(.bottom, 16)
     }
 
@@ -7148,6 +7164,10 @@ struct WordEntryView: View {
         #else
         return horizontalSizeClass == .compact
         #endif
+    }
+
+    private var isCardCompact: Bool {
+        isCompactWidth || isRowCompact(heroWidth, threshold: 520)
     }
 
     private var insights: WordLexicalInsights {
@@ -7500,11 +7520,12 @@ struct WordEntryView: View {
     }
 
     private var headerHeroCard: some View {
-        GlassCard(cornerRadius: 22, surface: .content) {
-            VStack(alignment: .leading, spacing: 14) {
+        let pad: CGFloat = isCardCompact ? 14 : 20
+        return GlassCard(cornerRadius: 22, surface: .content) {
+            VStack(alignment: .leading, spacing: isCardCompact ? 12 : 14) {
                 Group {
                     if isRowCompact(heroWidth, threshold: 780) {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
                             heroHeadwordCluster
                             heroControlsCluster
                         }
@@ -7520,31 +7541,47 @@ struct WordEntryView: View {
 
                 // Pitch Accent Visual Contour & Popularity Meter
                 if pitchContour != nil || !entry.header.variantList.isEmpty {
-                    HStack(alignment: .center, spacing: 16) {
-                        if let contour = pitchContour {
-                            PitchAccentContourView(contour: contour)
-                                .help("Pitch-accent contour — the rise/fall of the spoken syllables; the bracketed number is the accent nucleus position.")
-                        }
-
-                        Spacer(minLength: 8)
-
-                        // Popularity Meter Bar
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text("Corpus Frequency")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            GeometryReader { barGeo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Color.primary.opacity(0.10))
-                                    Capsule()
-                                        .fill(insights.telemetry.tierColor)
-                                        .frame(width: max(12, barGeo.size.width * insights.telemetry.popularityRatio))
-                                }
+                    let freqMeter = VStack(alignment: isCardCompact ? .leading : .trailing, spacing: 4) {
+                        Text("Corpus Frequency")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        GeometryReader { barGeo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.10))
+                                Capsule()
+                                    .fill(insights.telemetry.tierColor)
+                                    .frame(width: max(12, barGeo.size.width * insights.telemetry.popularityRatio))
                             }
-                            .frame(width: 112, height: 6)
                         }
-                        .help("Corpus frequency meter — how common this word is in the corpus, from rare (short bar) to very common (full bar).")
+                        .frame(width: isCardCompact ? 148 : 112, height: 6)
+                    }
+                    .help("Corpus frequency meter — how common this word is in the corpus, from rare (short bar) to very common (full bar).")
+
+                    if let contour = pitchContour {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .center, spacing: 16) {
+                                PitchAccentContourView(contour: contour)
+                                    .fixedSize()
+                                    .help("Pitch-accent contour — the rise/fall of the spoken syllables; the bracketed number is the accent nucleus position.")
+
+                                Spacer(minLength: 8)
+
+                                freqMeter
+                            }
+
+                            VStack(alignment: .leading, spacing: 10) {
+                                PitchAccentContourView(contour: contour)
+                                    .help("Pitch-accent contour — the rise/fall of the spoken syllables; the bracketed number is the accent nucleus position.")
+
+                                freqMeter
+                            }
+                        }
+                    } else {
+                        HStack {
+                            Spacer(minLength: 0)
+                            freqMeter
+                        }
                     }
                 }
 
@@ -7554,6 +7591,8 @@ struct WordEntryView: View {
                         Text("Also written:")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
                             .help("Alternative spellings of this word (表記ゆれ). Click one to open that variant.")
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
@@ -7563,6 +7602,8 @@ struct WordEntryView: View {
                                     } label: {
                                         Text(variant)
                                             .font(.subheadline.weight(.medium))
+                                            .lineLimit(1)
+                                            .fixedSize()
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 4)
                                             .background(Capsule().fill(Color.primary.opacity(0.08)))
@@ -7576,7 +7617,7 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(pad)
         }
     }
 
@@ -7635,19 +7676,21 @@ struct WordEntryView: View {
     // MARK: - Kanji DNA Breakdown Strip
 
     private var kanjiDNASection: some View {
-        GlassCard(cornerRadius: 20, surface: .content) {
+        let pad: CGFloat = isCardCompact ? 14 : 18
+        return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
                     Label("Kanji DNA", systemImage: "square.grid.2x2.fill")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                         .help("The individual kanji that make up this word, with their meanings, stroke counts, and JLPT level. Click one to open its detail page.")
-                    Spacer()
                     Button {
                         engine.openCompoundKanji(seedEntryId: insights.entryId)
                     } label: {
                         Label("Open compound breakdown", systemImage: "arrow.up.right.square.fill")
                             .font(.caption2.weight(.semibold))
+                            .fixedSize()
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
@@ -7659,10 +7702,10 @@ struct WordEntryView: View {
                         Button {
                             engine.openKanjiDetail(codepoint: k.codepoint)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: 12) {
                                 Text(k.glyph)
-                                    .font(.system(size: 36, weight: .bold))
-                                    .frame(width: 54, height: 54)
+                                    .font(.system(size: isCardCompact ? 32 : 36, weight: .bold))
+                                    .frame(width: isCardCompact ? 48 : 54, height: isCardCompact ? 48 : 54)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(Color.primary.opacity(0.08))
@@ -7677,11 +7720,13 @@ struct WordEntryView: View {
                                             Text("\(k.strokes)画")
                                                 .font(.caption2.weight(.semibold))
                                                 .foregroundStyle(.secondary)
+                                                .fixedSize()
                                         }
                                         if !k.jlptLabel.isEmpty {
                                             Text(k.jlptLabel)
                                                 .font(.caption2.weight(.bold))
                                                 .foregroundStyle(.cyan)
+                                                .fixedSize()
                                         }
                                         if k.isJukujikun && !hideKanaActive {
                                             Text("熟字訓")
@@ -7690,6 +7735,7 @@ struct WordEntryView: View {
                                                 .padding(.vertical, 1)
                                                 .background(Capsule().fill(Color.orange.opacity(0.22)))
                                                 .foregroundStyle(.orange)
+                                                .fixedSize()
                                         }
                                     }
 
@@ -7716,6 +7762,7 @@ struct WordEntryView: View {
                                 }
                             }
                             .padding(12)
+                            .frame(maxWidth: isCardCompact ? .infinity : nil, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(Color.primary.opacity(0.05))
@@ -7730,30 +7777,35 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
     private func readingTokenRow(label: String, tokens: [String], matchedNormalized: String?) -> some View {
-        HStack(spacing: 5) {
+        HStack(alignment: .top, spacing: 5) {
             Text(label)
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(.secondary)
-                .frame(width: 14)
+                .frame(width: 14, alignment: .leading)
+                .padding(.top, 2)
 
-            ForEach(tokens, id: \.self) { tok in
-                let stem = KanaNormalizer.stemBeforeDot(tok)
-                let isActive = (matchedNormalized != nil && !stem.isEmpty && stem == matchedNormalized)
-                Text(tok)
-                    .font(.caption.weight(isActive ? .bold : .regular))
-                    .foregroundStyle(isActive ? Color.accentColor : .secondary)
-                    .padding(.horizontal, isActive ? 6 : 2)
-                    .padding(.vertical, 1)
-                    .background {
-                        if isActive {
-                            Capsule().fill(Color.accentColor.opacity(0.20))
+            WrappingHStack(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
+                ForEach(tokens, id: \.self) { tok in
+                    let stem = KanaNormalizer.stemBeforeDot(tok)
+                    let isActive = (matchedNormalized != nil && !stem.isEmpty && stem == matchedNormalized)
+                    Text(tok)
+                        .font(.caption.weight(isActive ? .bold : .regular))
+                        .foregroundStyle(isActive ? Color.accentColor : .secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, isActive ? 6 : 2)
+                        .padding(.vertical, 1)
+                        .background {
+                            if isActive {
+                                Capsule().fill(Color.accentColor.opacity(0.20))
+                            }
                         }
-                    }
+                }
             }
         }
     }
@@ -7761,7 +7813,8 @@ struct WordEntryView: View {
     // MARK: - Contextual Senses Section
 
     private var definitionsSection: some View {
-        GlassCard(cornerRadius: 20, surface: .content) {
+        let pad: CGFloat = isCardCompact ? 14 : 18
+        return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Label("Definitions", systemImage: "book.pages.fill")
@@ -7782,6 +7835,8 @@ struct WordEntryView: View {
                     Text("\(entry.senses.count) \(entry.senses.count == 1 ? "sense" : "senses")")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
 
                 if hideGlossActive {
@@ -7856,7 +7911,7 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
@@ -7866,10 +7921,11 @@ struct WordEntryView: View {
     private var transitivityPairBanner: some View {
         if entry.header.pairEntryId > 0 {
             GlassCard(cornerRadius: 16, surface: .content) {
-                HStack(spacing: 12) {
+                WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 8) {
                     Label("自他ペア", systemImage: "arrow.left.arrow.right.circle.fill")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.accentColor)
+                        .fixedSize()
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(Capsule().fill(Color.accentColor.opacity(0.18)))
@@ -7878,6 +7934,7 @@ struct WordEntryView: View {
                     Text("Paired Verb:")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .fixedSize()
 
                     Button {
                         engine.openWordEntry(entryId: entry.header.pairEntryId)
@@ -7895,10 +7952,9 @@ struct WordEntryView: View {
                         }
                     }
                     .buttonStyle(.plain)
-
-                    Spacer()
                 }
-                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, isCardCompact ? 14 : 18)
                 .padding(.vertical, 12)
             }
         }
@@ -7911,21 +7967,25 @@ struct WordEntryView: View {
         let items = insights.homonyms
         let visible = showAllHomonyms ? items : Array(items.prefix(limit))
         let hasMore = items.count > limit
+        let pad: CGFloat = isCardCompact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                HStack(spacing: 8) {
                     Label("Homonyms • 同音異義語 (\(hideKanaActive ? "•••" : entry.header.kanaHead))", systemImage: "waveform.and.magnifyingglass")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .help("Other words that share the same reading but differ in meaning. Click a pill to open that word.")
-                    Spacer()
+                    Spacer(minLength: 4)
                     Text("\(items.count) entries")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 10, alignment: .top)],
+                    columns: [GridItem(.adaptive(minimum: 148), spacing: 10, alignment: .top)],
                     alignment: .leading,
                     spacing: 10
                 ) {
@@ -7981,7 +8041,7 @@ struct WordEntryView: View {
                     .padding(.top, 2)
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
@@ -8003,7 +8063,7 @@ struct WordEntryView: View {
                     compoundGroupRow(title: "Ends with 〜\(entry.header.displayHeadword)", items: insights.suffixCompounds, isExpanded: $showAllSuffixCompounds)
                 }
             }
-            .padding(18)
+            .padding(isCardCompact ? 14 : 18)
         }
     }
 
@@ -8026,7 +8086,7 @@ struct WordEntryView: View {
             }
 
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 164, maximum: 240), spacing: 10, alignment: .top)],
+                columns: [GridItem(.adaptive(minimum: 148), spacing: 10, alignment: .top)],
                 alignment: .leading,
                 spacing: 10
             ) {
@@ -8082,20 +8142,24 @@ struct WordEntryView: View {
     // MARK: - Idioms, Yojijukugo & Proverbs Section
 
     private var idiomsSection: some View {
-        GlassCard(cornerRadius: 20, surface: .content) {
+        let pad: CGFloat = isCardCompact ? 14 : 18
+        return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label("Idioms, Yojijukugo & Proverbs", systemImage: "quote.opening")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Spacer()
                     Text("\(insights.idioms.count) expressions")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 230, maximum: 360), spacing: 10, alignment: .top)],
+                    columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)],
                     alignment: .leading,
                     spacing: 10
                 ) {
@@ -8144,7 +8208,7 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
@@ -8224,13 +8288,15 @@ struct WordEntryView: View {
     private var sentencesSection: some View {
         let sourceSentences = displayedSentences
         let visibleList = showAllSentences ? sourceSentences : Array(sourceSentences.prefix(4))
+        let pad: CGFloat = isCardCompact ? 14 : 18
 
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 6) {
                     Label("Example Sentences", systemImage: "text.quote")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                         .help("Real example sentences that use this word. Click any underlined word to open it.")
 
                     if let src = insights.fallbackSourceWord {
@@ -8241,6 +8307,7 @@ struct WordEntryView: View {
                                 Label("via \(src)", systemImage: "arrow.up.right")
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.orange)
+                                    .fixedSize()
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(Capsule().fill(Color.orange.opacity(0.18)))
@@ -8251,13 +8318,12 @@ struct WordEntryView: View {
                             Text("via \(src)")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.orange)
+                                .fixedSize()
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(Capsule().fill(Color.orange.opacity(0.18)))
                         }
                     }
-
-                    Spacer()
 
                     if sourceSentences.count > 4 {
                         Button {
@@ -8268,6 +8334,7 @@ struct WordEntryView: View {
                             Text(showAllSentences ? "Show Less" : "Show All (\(sourceSentences.count))")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
+                                .fixedSize()
                         }
                         .buttonStyle(.plain)
                     }
@@ -8299,27 +8366,28 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
     // MARK: - Verb / Adjective Conjugation Matrix
 
     private func inflectionMatrixSection(title: String, forms: [InflectionForm]) -> some View {
-        GlassCard(cornerRadius: 20, surface: .content) {
+        let pad: CGFloat = isCardCompact ? 14 : 18
+        return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
                     Label(title, systemImage: "tablecells")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)
                         .help("Conjugation matrix — tap a card to copy, or click Speak to hear it.")
-                    Spacer()
                     Text("Tap card to copy")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
+                        .fixedSize()
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                     ForEach(forms) { form in
                         let isCopied = copiedInflectionId == form.id
                         HStack(alignment: .center, spacing: 8) {
@@ -8372,7 +8440,7 @@ struct WordEntryView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
@@ -8412,73 +8480,96 @@ struct PitchAccentContourView: View {
     let contour: PitchAccentContour
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(contour.patternName)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Color.accentColor)
-                Text(contour.patternSublabel)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+        let labelCluster = VStack(alignment: .leading, spacing: 2) {
+            Text(contour.patternName)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.accentColor)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(contour.patternSublabel)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
 
-            HStack(alignment: .bottom, spacing: 0) {
-                ForEach(Array(contour.morae.enumerated()), id: \.offset) { idx, mora in
-                    let isHigh = contour.highStates[idx]
-                    let isDropPoint = (contour.downstep > 0 && idx + 1 == Int(contour.downstep))
-                    let nextHigh: Bool? = {
-                        if idx + 1 < contour.highStates.count {
-                            return contour.highStates[idx + 1]
-                        } else {
-                            // No connector to the trailing particle when it is hidden.
-                            return contour.showParticle ? contour.particleHigh : nil
-                        }
-                    }()
-
-                    HStack(spacing: 0) {
-                        VStack(spacing: 4) {
-                            ZStack {
-                                Color.clear.frame(width: 24, height: 22)
-                                Circle()
-                                    .fill(isHigh ? Color.accentColor : Color.primary.opacity(0.55))
-                                    .frame(width: 8, height: 8)
-                                    .offset(y: isHigh ? -6 : 6)
-                            }
-                            Text(mora)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.primary)
-                        }
-
-                        if let nh = nextHigh {
-                            PitchConnectorSegment(fromHigh: isHigh, toHigh: nh, isDrop: isDropPoint)
-                                .frame(width: 12, height: 38)
-                        }
+        let diagram = HStack(alignment: .bottom, spacing: 0) {
+            ForEach(Array(contour.morae.enumerated()), id: \.offset) { idx, mora in
+                let isHigh = contour.highStates[idx]
+                let isDropPoint = (contour.downstep > 0 && idx + 1 == Int(contour.downstep))
+                let nextHigh: Bool? = {
+                    if idx + 1 < contour.highStates.count {
+                        return contour.highStates[idx + 1]
+                    } else {
+                        // No connector to the trailing particle when it is hidden.
+                        return contour.showParticle ? contour.particleHigh : nil
                     }
-                }
+                }()
 
-                // Trailing grammatical particle node (が) — rendered for nouns only,
-                // since が after a conjugated verb/adjective looks ungrammatical.
-                if contour.showParticle {
+                HStack(spacing: 0) {
                     VStack(spacing: 4) {
                         ZStack {
-                            Color.clear.frame(width: 22, height: 22)
+                            Color.clear.frame(width: 24, height: 22)
                             Circle()
-                                .strokeBorder(contour.particleHigh ? Color.accentColor : Color.primary.opacity(0.45), lineWidth: 1.5)
+                                .fill(isHigh ? Color.accentColor : Color.primary.opacity(0.55))
                                 .frame(width: 8, height: 8)
-                                .offset(y: contour.particleHigh ? -6 : 6)
+                                .offset(y: isHigh ? -6 : 6)
                         }
-                        Text("が")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        Text(mora)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 24)
+                    }
+
+                    if let nh = nextHigh {
+                        PitchConnectorSegment(fromHigh: isHigh, toHigh: nh, isDrop: isDropPoint)
+                            .frame(width: 12, height: 38)
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.primary.opacity(0.055))
-            )
+
+            // Trailing grammatical particle node (が) — rendered for nouns only,
+            // since が after a conjugated verb/adjective looks ungrammatical.
+            if contour.showParticle {
+                VStack(spacing: 4) {
+                    ZStack {
+                        Color.clear.frame(width: 22, height: 22)
+                        Circle()
+                            .strokeBorder(contour.particleHigh ? Color.accentColor : Color.primary.opacity(0.45), lineWidth: 1.5)
+                            .frame(width: 8, height: 8)
+                            .offset(y: contour.particleHigh ? -6 : 6)
+                    }
+                    Text("が")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.055))
+        )
+
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                labelCluster
+                diagram
+                    .fixedSize()
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                labelCluster
+                ScrollView(.horizontal, showsIndicators: false) {
+                    diagram
+                        .fixedSize()
+                }
+            }
         }
     }
 }
@@ -8548,16 +8639,27 @@ struct WrappingHStack: Layout {
     var horizontalSpacing: CGFloat = 4
     var verticalSpacing: CGFloat = 6
 
+    private func measureChild(_ sub: LayoutSubview, maxWidth: CGFloat?) -> (size: CGSize, proposal: ProposedViewSize) {
+        let unconstrained = sub.sizeThatFits(.unspecified)
+        if let maxWidth, maxWidth.isFinite, maxWidth > 0, unconstrained.width > maxWidth {
+            let constrainedProp = ProposedViewSize(width: maxWidth, height: nil)
+            return (sub.sizeThatFits(constrainedProp), constrainedProp)
+        }
+        return (unconstrained, .unspecified)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let proposed = proposal.width
-        let effectiveLimit = (proposed != nil && proposed!.isFinite && proposed! > 0) ? proposed! : 10_000
+        let hasFiniteWidth = proposed != nil && proposed!.isFinite && proposed! > 0
+        let effectiveLimit = hasFiniteWidth ? proposed! : 10_000
+        let childMaxWidth: CGFloat? = hasFiniteWidth ? effectiveLimit : nil
         var currentX: CGFloat = 0
         var currentY: CGFloat = 0
         var rowHeight: CGFloat = 0
         var maxRowWidth: CGFloat = 0
 
         for sub in subviews {
-            let size = sub.sizeThatFits(.unspecified)
+            let (size, _) = measureChild(sub, maxWidth: childMaxWidth)
             if currentX + size.width > effectiveLimit && currentX > 0 {
                 maxRowWidth = max(maxRowWidth, currentX - horizontalSpacing)
                 currentX = 0
@@ -8570,25 +8672,60 @@ struct WrappingHStack: Layout {
         if currentX > 0 {
             maxRowWidth = max(maxRowWidth, currentX - horizontalSpacing)
         }
-        let finalWidth = (proposed != nil && proposed!.isFinite) ? min(proposed!, maxRowWidth) : maxRowWidth
+        let finalWidth = hasFiniteWidth ? min(effectiveLimit, maxRowWidth) : maxRowWidth
         return CGSize(width: max(0, finalWidth), height: currentY + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var currentX = bounds.minX
-        var currentY = bounds.minY
+        let hasWidth = bounds.width.isFinite && bounds.width > 0
+        let childMaxWidth: CGFloat? = hasWidth ? bounds.width : nil
+
+        struct RowItem {
+            let sub: LayoutSubview
+            let xOffset: CGFloat
+            let size: CGSize
+            let proposal: ProposedViewSize
+        }
+
+        var rows: [(items: [RowItem], height: CGFloat)] = []
+        var currentItems: [RowItem] = []
+        var currentX: CGFloat = 0
         var rowHeight: CGFloat = 0
 
         for sub in subviews {
-            let size = sub.sizeThatFits(.unspecified)
-            if currentX + size.width > bounds.maxX + 0.5 && currentX > bounds.minX {
-                currentX = bounds.minX
-                currentY += rowHeight + verticalSpacing
+            let (size, prop) = measureChild(sub, maxWidth: childMaxWidth)
+            if hasWidth && currentX + size.width > bounds.width + 0.5 && !currentItems.isEmpty {
+                rows.append((currentItems, rowHeight))
+                currentItems = []
+                currentX = 0
                 rowHeight = 0
             }
-            sub.place(at: CGPoint(x: currentX, y: currentY), proposal: .unspecified)
+            currentItems.append(RowItem(sub: sub, xOffset: currentX, size: size, proposal: prop))
             currentX += size.width + horizontalSpacing
             rowHeight = max(rowHeight, size.height)
+        }
+        if !currentItems.isEmpty {
+            rows.append((currentItems, rowHeight))
+        }
+
+        var currentY = bounds.minY
+        for row in rows {
+            for item in row.items {
+                let yOffset: CGFloat
+                switch alignment {
+                case .bottom:
+                    yOffset = row.height - item.size.height
+                case .center:
+                    yOffset = (row.height - item.size.height) * 0.5
+                default:
+                    yOffset = 0
+                }
+                item.sub.place(
+                    at: CGPoint(x: bounds.minX + item.xOffset, y: currentY + yOffset),
+                    proposal: item.proposal
+                )
+            }
+            currentY += row.height + verticalSpacing
         }
     }
 }
@@ -8605,6 +8742,14 @@ struct KanjiDetailView: View {
     @State private var peekedKana: Bool = false
     @State private var peekedGloss: Bool = false
     @State private var headerWidth: CGFloat = 1000
+
+    private var isDetailCompact: Bool {
+        isRowCompact(headerWidth, threshold: 600)
+    }
+
+    private var isHeaderActionCompact: Bool {
+        isRowCompact(headerWidth, threshold: 540)
+    }
 
     private var hideKanaActive: Bool {
         engine.recallMode == .hideKana && !peekedKana
@@ -8693,14 +8838,17 @@ struct KanjiDetailView: View {
                                 Label("Idioms, Yojijukugo & Proverbs", systemImage: "quote.opening")
                                     .font(.headline)
                                     .foregroundStyle(.secondary)
-                                Spacer()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                Spacer(minLength: 4)
                                 Text("\(kanji.idioms.count) expressions")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                    .fixedSize()
                             }
 
                             LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: 230, maximum: 360), spacing: 10, alignment: .top)],
+                                columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)],
                                 alignment: .leading,
                                 spacing: 10
                             ) {
@@ -8749,7 +8897,7 @@ struct KanjiDetailView: View {
                                 }
                             }
                         }
-                        .padding(20)
+                        .padding(isDetailCompact ? 14 : 20)
                     }
                 }
 
@@ -8762,13 +8910,15 @@ struct KanjiDetailView: View {
 
                             ForEach(kanji.standaloneEntries, id: \.header.id) { entry in
                                 VStack(alignment: .leading, spacing: 8) {
-                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 6) {
                                         Text(entry.header.displayHeadword)
                                             .font(.title2.weight(.bold))
+                                            .fixedSize()
                                         if !entry.header.kanaHead.isEmpty && !hideKanaActive {
                                             Text(entry.header.kanaHead)
                                                 .font(.headline)
                                                 .foregroundStyle(Color.accentColor)
+                                                .fixedSize()
                                         }
                                         if !entry.header.kanaHead.isEmpty {
                                             SpeakerButton(
@@ -8776,18 +8926,20 @@ struct KanjiDetailView: View {
                                                 variant: .compact,
                                                 extraHelp: "Hear standalone pronunciation of \(entry.header.displayHeadword)"
                                             )
+                                            .fixedSize()
                                         }
                                         if entry.header.pitchAccent != 255 && !hideKanaActive {
                                             Text("[\(entry.header.pitchAccent)]")
                                                 .font(.caption.monospacedDigit())
                                                 .foregroundStyle(.secondary)
+                                                .fixedSize()
                                         }
-                                        Spacer()
                                         Button {
                                             engine.openWordEntry(entryId: entry.header.id)
                                         } label: {
                                             Label("Full Entry", systemImage: "arrow.up.forward.circle.fill")
                                                 .font(.caption.weight(.semibold))
+                                                .fixedSize()
                                                 .padding(.horizontal, 10)
                                                 .padding(.vertical, 5)
                                                 .background(Capsule().fill(Color.primary.opacity(0.10)))
@@ -8813,7 +8965,7 @@ struct KanjiDetailView: View {
                                 }
                             }
                         }
-                        .padding(20)
+                        .padding(isDetailCompact ? 14 : 20)
                     }
                 }
 
@@ -8821,15 +8973,15 @@ struct KanjiDetailView: View {
                     GlassCard(cornerRadius: 20, surface: .content) {
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 8) {
-                                HStack {
+                                WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
                                     Text("Vocabulary & Compounds Containing \(kanji.glyph)")
                                         .font(.headline)
                                         .foregroundStyle(.secondary)
                                         .help("Every dictionary word that contains this kanji, sorted by how often it appears in the corpus. Switch the view to only show words that start with, or end with, the kanji.")
-                                    Spacer()
                                     Text("\(displayRelatedWords.count) of \(kanji.relatedWords.count) words")
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(.secondary)
+                                        .fixedSize()
                                 }
 
                                 Picker("Display mode", selection: $engine.kanjiRelatedMode) {
@@ -8859,13 +9011,14 @@ struct KanjiDetailView: View {
                                         HStack(alignment: .firstTextBaseline, spacing: compactRelated ? 8 : 12) {
                                             Text(word.displayHeadword)
                                                 .font(.headline.weight(.bold))
-                                                .frame(minWidth: compactRelated ? 58 : 96, alignment: .leading)
+                                                .lineLimit(1)
+                                                .frame(minWidth: compactRelated ? 44 : 96, alignment: .leading)
 
                                             if !hideKanaActive {
                                                 Text(word.kanaHead)
                                                     .font(.subheadline)
                                                     .foregroundStyle(Color.accentColor)
-                                                    .frame(minWidth: compactRelated ? 68 : 110, alignment: .leading)
+                                                    .frame(minWidth: compactRelated ? 52 : 110, alignment: .leading)
                                                     .lineLimit(1)
                                             }
 
@@ -8874,13 +9027,15 @@ struct KanjiDetailView: View {
                                                     .font(.subheadline)
                                                     .foregroundStyle(.secondary)
                                                     .lineLimit(2)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                            } else {
+                                                Spacer(minLength: 4)
                                             }
-
-                                            Spacer(minLength: 4)
 
                                             if word.isName {
                                                 Text("Name")
                                                     .font(.caption2.weight(.semibold))
+                                                    .fixedSize()
                                                     .padding(.horizontal, 6)
                                                     .padding(.vertical, 2)
                                                     .background(Capsule().fill(Color.purple.opacity(0.22)))
@@ -8900,7 +9055,7 @@ struct KanjiDetailView: View {
                                 }
                             }
                         }
-                        .padding(20)
+                        .padding(isDetailCompact ? 14 : 20)
                     }
                 } else if kanji.standaloneEntries.isEmpty {
                     GlassCard(cornerRadius: 18, surface: .content) {
@@ -8918,7 +9073,7 @@ struct KanjiDetailView: View {
                     }
                 }
             }
-            .padding(28)
+            .padding(isDetailCompact ? 14 : 28)
             .textSelection(.enabled)
             .contextMenu {
                 Button {
@@ -9049,9 +9204,10 @@ struct KanjiDetailView: View {
 
         return GlassCard(cornerRadius: 24, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
+                let headerTitleCluster = HStack(alignment: .top, spacing: 12) {
                     Text(kanji.glyph)
-                        .font(.system(size: 52, weight: .bold))
+                        .font(.system(size: isHeaderActionCompact ? 44 : 52, weight: .bold))
+                        .fixedSize()
 
                     VStack(alignment: .leading, spacing: 4) {
                         if hideGlossActive {
@@ -9072,7 +9228,7 @@ struct KanjiDetailView: View {
                             }
                         } else {
                             Text(resolvedMeaning)
-                                .font(.title2.weight(.bold))
+                                .font(isHeaderActionCompact ? .title3.weight(.bold) : .title2.weight(.bold))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
@@ -9081,24 +9237,37 @@ struct KanjiDetailView: View {
                              : "\(kanji.unicodeHex) • \(kanji.unicodeBlockLabel)")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                }
 
-                    Spacer(minLength: 8)
-
-                    HStack(spacing: 8) {
-                        if !primarySpeakableReading.isEmpty {
-                            SpeakerButton(
-                                text: primarySpeakableReading,
-                                variant: .compact,
-                                extraHelp: "Hear primary reading (\(primarySpeakableReading))"
-                            )
-                        }
-                        BookmarkDeckControl(
-                            engine: engine,
-                            studyStore: engine.studyStore,
-                            item: engine.studyItem(for: kanji),
-                            compact: false
+                let headerActionCluster = HStack(spacing: 8) {
+                    if !primarySpeakableReading.isEmpty {
+                        SpeakerButton(
+                            text: primarySpeakableReading,
+                            variant: .compact,
+                            extraHelp: "Hear primary reading (\(primarySpeakableReading))"
                         )
+                    }
+                    BookmarkDeckControl(
+                        engine: engine,
+                        studyStore: engine.studyStore,
+                        item: engine.studyItem(for: kanji),
+                        compact: false
+                    )
+                }
+                .fixedSize()
+
+                if isHeaderActionCompact {
+                    VStack(alignment: .leading, spacing: 10) {
+                        headerTitleCluster
+                        headerActionCluster
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        headerTitleCluster
+                        Spacer(minLength: 8)
+                        headerActionCluster
                     }
                 }
 
@@ -9151,32 +9320,40 @@ struct KanjiDetailView: View {
                     }
                 } else {
                     if !kanji.onReadings.isEmpty {
-                        HStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
                             Text("On'yomi:")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.secondary)
+                                .fixedSize()
                             Text(kanji.onReadings.joined(separator: "、"))
                                 .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
                             SpeakerButton(
                                 text: kanji.onReadings.first ?? "",
                                 variant: .compact,
                                 extraHelp: "Hear On'yomi reading (\(kanji.onReadings.first ?? ""))"
                             )
+                            .fixedSize()
                         }
                     }
                     if !kanji.kunReadings.isEmpty {
-                        HStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
                             Text("Kun'yomi:")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.secondary)
+                                .fixedSize()
                             Text(kanji.kunReadings.joined(separator: "、"))
                                 .font(.headline)
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
                             SpeakerButton(
                                 text: kanji.kunReadings.first ?? "",
                                 variant: .compact,
                                 extraHelp: "Hear Kun'yomi reading (\(kanji.kunReadings.first ?? ""))"
                             )
+                            .fixedSize()
                         }
                     }
                 }
@@ -9240,7 +9417,7 @@ struct KanjiDetailView: View {
                     }
                 }
             }
-            .padding(22)
+            .padding(isDetailCompact ? 16 : 22)
         }
     }
 
@@ -9389,6 +9566,11 @@ struct CompoundKanjiView: View {
     @FocusState private var isSearchFocused: Bool
     @State private var peekedKana: Bool = false
     @State private var peekedGloss: Bool = false
+    @State private var compoundWidth: CGFloat = 1000
+
+    private var isCompactLayout: Bool {
+        isRowCompact(compoundWidth, threshold: 600)
+    }
 
     /// Canonical multi-kanji compounds for the empty-state chips / on-screen search.
     private let exampleWords = ["漢字", "日本語", "勉強", "日本", "言葉"]
@@ -9443,7 +9625,8 @@ struct CompoundKanjiView: View {
                     emptyState
                 }
             }
-            .padding(20)
+            .padding(isCompactLayout ? 14 : 20)
+            .measureWidth(into: $compoundWidth)
             .frame(maxWidth: 960)
             .frame(maxWidth: .infinity, alignment: .top)
             .textSelection(.enabled)
@@ -9509,16 +9692,17 @@ struct CompoundKanjiView: View {
                     Image(systemName: "square.split.2x2.fill")
                         .font(.title3)
                         .foregroundStyle(.secondary)
-                    TextField("Decompose a word…  (e.g. 漢字, 日本語, 勉強)", text: $wordQuery)
+                    TextField(isCompactLayout ? "Decompose a word… (e.g. 漢字)" : "Decompose a word…  (e.g. 漢字, 日本語, 勉強)", text: $wordQuery)
                         .textFieldStyle(.plain)
-                        .font(.title3)
+                        .font(isCompactLayout ? .callout : .title3)
                         .focused($isSearchFocused)
                         .onSubmit { engine.decomposeWordQuery(wordQuery) }
                     Button("Decompose") {
                         engine.decomposeWordQuery(wordQuery)
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.regular)
+                    .controlSize(isCompactLayout ? .small : .regular)
+                    .fixedSize()
                     .disabled(wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 14)
@@ -9567,52 +9751,73 @@ struct CompoundKanjiView: View {
     // MARK: Header — the word with per-kanji ruby
 
     private func headerCard(_ entry: EntryDetail) -> some View {
-        GlassCard(cornerRadius: 20, surface: .content) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    if entry.rubyCells.isEmpty {
-                        Text(entry.header.displayHeadword)
-                            .font(.system(size: 52, weight: .bold))
-                    } else {
-                        WrappingHStack(alignment: .bottom, horizontalSpacing: 8, verticalSpacing: 6) {
-                            ForEach(entry.rubyCells) { cell in
-                                VStack(spacing: 2) {
-                                    Text(hideKanaActive || cell.furigana.isEmpty ? " " : cell.furigana)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(.secondary)
-                                        .opacity(hideKanaActive || cell.furigana.isEmpty ? 0 : 1)
-                                        .lineLimit(1)
-                                        .fixedSize()
-                                    Text(cell.surface)
-                                        .font(.system(size: 46, weight: .bold))
-                                }
-                            }
+        let stackActions = isRowCompact(compoundWidth, threshold: 560)
+        let pad: CGFloat = isCompactLayout ? 14 : 18
+
+        let rubySection = Group {
+            if entry.rubyCells.isEmpty {
+                Text(entry.header.displayHeadword)
+                    .font(.system(size: stackActions ? 40 : 52, weight: .bold))
+            } else {
+                WrappingHStack(alignment: .bottom, horizontalSpacing: 8, verticalSpacing: 6) {
+                    ForEach(entry.rubyCells) { cell in
+                        VStack(spacing: 2) {
+                            Text(hideKanaActive || cell.furigana.isEmpty ? " " : cell.furigana)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .opacity(hideKanaActive || cell.furigana.isEmpty ? 0 : 1)
+                                .lineLimit(1)
+                                .fixedSize()
+                            Text(cell.surface)
+                                .font(.system(size: stackActions ? 36 : 46, weight: .bold))
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                     }
-                    Spacer()
-                    WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 8) {
-                        if !entry.header.kanaHead.isEmpty {
-                            SpeakerButton(text: entry.header.kanaHead, variant: .headword)
-                                .help("Hear the headword \(entry.header.displayHeadword)")
-                        }
-                        BookmarkDeckControl(
-                            engine: engine,
-                            studyStore: engine.studyStore,
-                            item: engine.studyItem(for: entry, insights: insights),
-                            compact: false
-                        )
-                        Button {
-                            engine.openWordEntry(entryId: entry.header.id)
-                        } label: {
-                            Label("Show in context", systemImage: "text.book.closed.fill")
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Open \(entry.header.displayHeadword)'s full dictionary entry — definitions, examples, and inflections — instead of this decomposition")
+                }
+            }
+        }
+
+        let actionsSection = WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 8) {
+            if !entry.header.kanaHead.isEmpty {
+                SpeakerButton(text: entry.header.kanaHead, variant: .headword)
+                    .fixedSize()
+                    .help("Hear the headword \(entry.header.displayHeadword)")
+            }
+            BookmarkDeckControl(
+                engine: engine,
+                studyStore: engine.studyStore,
+                item: engine.studyItem(for: entry, insights: insights),
+                compact: false
+            )
+            .fixedSize()
+            Button {
+                engine.openWordEntry(entryId: entry.header.id)
+            } label: {
+                Label("Show in context", systemImage: "text.book.closed.fill")
+                    .font(.caption.weight(.semibold))
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                    .foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.plain)
+            .help("Open \(entry.header.displayHeadword)'s full dictionary entry — definitions, examples, and inflections — instead of this decomposition")
+        }
+
+        return GlassCard(cornerRadius: 20, surface: .content) {
+            VStack(alignment: .leading, spacing: 12) {
+                if stackActions {
+                    VStack(alignment: .leading, spacing: 10) {
+                        rubySection
+                        actionsSection
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        rubySection
+                        Spacer(minLength: 8)
+                        actionsSection
                     }
                 }
 
@@ -9658,7 +9863,7 @@ struct CompoundKanjiView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(pad)
         }
     }
 
@@ -9720,7 +9925,7 @@ struct CompoundKanjiView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(18)
+            .padding(isCompactLayout ? 14 : 18)
         }
     }
 
@@ -9740,16 +9945,16 @@ struct CompoundKanjiView: View {
                     }
                 }
             }
-            .padding(18)
+            .padding(isCompactLayout ? 14 : 18)
         }
     }
 
     private func kanjiCard(_ part: WordKanjiDNA) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 Text(part.glyph)
-                    .font(.system(size: 40, weight: .bold))
-                    .frame(width: 58, height: 58)
+                    .font(.system(size: isCompactLayout ? 34 : 40, weight: .bold))
+                    .frame(width: isCompactLayout ? 50 : 58, height: isCompactLayout ? 50 : 58)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.primary.opacity(0.08))
@@ -9799,9 +10004,10 @@ struct CompoundKanjiView: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 6) {
                 if let read = part.intermediateReading {
                     SpeakerButton(text: read, variant: .compact)
+                        .fixedSize()
                         .help(part.intermediateIsFallback
                               ? "Hear \(part.glyph)'s on-reading \(read)"
                               : "Hear \(part.glyph) read \(read) inside this compound")
@@ -9812,6 +10018,7 @@ struct CompoundKanjiView: View {
                     Label("Detail", systemImage: "character.book.closed")
                 }
                 .controlSize(.small)
+                .fixedSize()
                 .help("Open \(part.glyph)'s detail page")
 
                 Button {
@@ -9820,12 +10027,12 @@ struct CompoundKanjiView: View {
                     Label("Graph", systemImage: "circle.hexagongrid.fill")
                 }
                 .controlSize(.small)
+                .fixedSize()
                 .help("Open \(part.glyph)'s own single-kanji compound graph — the whole compound's multi-centered fisheye is a later step")
-
-                Spacer()
             }
         }
         .padding(12)
+        .frame(maxWidth: isCompactLayout ? .infinity : nil, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color.primary.opacity(0.05))
@@ -9837,19 +10044,24 @@ struct CompoundKanjiView: View {
     }
 
     private func readingTokenRow(label: String, tokens: [String], matched: String?) -> some View {
-        HStack(spacing: 5) {
+        HStack(alignment: .top, spacing: 5) {
             Text(label)
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(.secondary)
-                .frame(width: 14)
-            ForEach(Array(tokens.enumerated()), id: \.offset) { _, tok in
-                let isMatch = matched != nil && tok == matched
-                Text(tok)
-                    .font(.caption2.weight(isMatch ? .bold : .regular))
-                    .foregroundStyle(isMatch ? .cyan : .primary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(Capsule().fill(isMatch ? Color.cyan.opacity(0.18) : Color.primary.opacity(0.06)))
+                .frame(width: 14, alignment: .leading)
+                .padding(.top, 2)
+            WrappingHStack(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
+                ForEach(Array(tokens.enumerated()), id: \.offset) { _, tok in
+                    let isMatch = matched != nil && tok == matched
+                    Text(tok)
+                        .font(.caption2.weight(isMatch ? .bold : .regular))
+                        .foregroundStyle(isMatch ? .cyan : .primary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(isMatch ? Color.cyan.opacity(0.18) : Color.primary.opacity(0.06)))
+                }
             }
         }
     }
@@ -9914,7 +10126,6 @@ struct RadicalBuilderView: View {
     @State private var activeSlot: Int = 0
     @State private var radicalStrokeFilter: Int = 0
     @State private var radicalSearchText: String = ""
-    @State private var layoutWidth: CGFloat = 1000
 
     private var filteredCatalog: [RadicalMeta] {
         let q = radicalSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -9935,140 +10146,186 @@ struct RadicalBuilderView: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 10) {
-                ForEach(0..<7, id: \.self) { slotIdx in
-                    let isFilled = slotIdx < engine.radicalSelectedIds.count
-                    let isSelectedSlot = (slotIdx == activeSlot)
-                    let radId = isFilled ? engine.radicalSelectedIds[slotIdx] : 0
-                    let meta = isFilled ? RadicalCatalog.meta(for: radId) : nil
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let compactWidth = w > 0 && w < 600
+            let compactHeight = h > 0 && h < 500
+            let tileSize: CGFloat = compactHeight ? 50 : (compactWidth ? 56 : 68)
+            let horizPad: CGFloat = (compactWidth || compactHeight) ? 12 : 24
 
-                    Button {
-                        if isFilled {
-                            var updated = engine.radicalSelectedIds
-                            updated.remove(at: slotIdx)
-                            activeSlot = min(slotIdx, updated.count)
-                            engine.searchRadicals(
-                                selectedIds: updated,
-                                targetStrokes: Int16(engine.radicalTargetStrokes),
-                                tolerance: engine.radicalStrokeTolerance
-                            )
-                        } else {
-                            activeSlot = slotIdx
-                        }
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text(isFilled ? (meta?.glyph ?? "?") : "＋")
-                                .font(.system(size: 26, weight: .bold))
-                                .foregroundStyle(isFilled ? .primary : .secondary)
-
-                            Text(isFilled ? (meta?.name ?? "#\(radId)") : "Slot \(slotIdx + 1)")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        .frame(width: 68, height: 68)
-                        .background {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(
-                                            isSelectedSlot ? Color.accentColor : Color.primary.opacity(0.22),
-                                            lineWidth: isSelectedSlot ? 2.5 : 1
-                                        )
-                                }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .help(isFilled ? "Remove \(meta?.glyph ?? "") (\(meta?.name ?? "")) from slot \(slotIdx + 1)" : "Select slot \(slotIdx + 1)")
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
+            let strokeControls = VStack(alignment: .leading, spacing: compactHeight ? 3 : 6) {
+                if !compactHeight {
                     Text("Total Kanji Strokes")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    HStack(spacing: 8) {
-                        Stepper(
-                            engine.radicalTargetStrokes == 0 ? "Any Strokes" : "\(engine.radicalTargetStrokes) strokes",
-                            value: $engine.radicalTargetStrokes,
-                            in: 0...30
+                }
+                HStack(spacing: 8) {
+                    Stepper(
+                        engine.radicalTargetStrokes == 0 ? "Any Strokes" : "\(engine.radicalTargetStrokes) strokes",
+                        value: $engine.radicalTargetStrokes,
+                        in: 0...30
+                    )
+                    .fixedSize()
+                    .onChange(of: engine.radicalTargetStrokes) { _, newVal in
+                        engine.searchRadicals(
+                            selectedIds: engine.radicalSelectedIds,
+                            targetStrokes: Int16(newVal),
+                            tolerance: engine.radicalStrokeTolerance
                         )
-                        .onChange(of: engine.radicalTargetStrokes) { _, newVal in
-                            engine.searchRadicals(
-                                selectedIds: engine.radicalSelectedIds,
-                                targetStrokes: Int16(newVal),
-                                tolerance: engine.radicalStrokeTolerance
-                            )
-                        }
+                    }
 
-                        if engine.radicalTargetStrokes > 0 {
-                            VStack(alignment: .leading, spacing: 3) {
+                    if engine.radicalTargetStrokes > 0 {
+                        VStack(alignment: .leading, spacing: 3) {
+                            if !compactHeight {
                                 Text("Tolerance")
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
-                                Picker("Stroke Tolerance", selection: $engine.radicalStrokeTolerance) {
-                                    Text("Exact").tag(Int8(0))
-                                    Text("±1").tag(Int8(1))
-                                    Text("±2").tag(Int8(2))
-                                }
-                                .pickerStyle(.segmented)
-                                .labelsHidden()
-                                .fixedSize(horizontal: true, vertical: false)
-                                .frame(minWidth: 120, alignment: .center)
-                                .onChange(of: engine.radicalStrokeTolerance) { _, newTol in
-                                    engine.searchRadicals(
-                                        selectedIds: engine.radicalSelectedIds,
-                                        targetStrokes: Int16(engine.radicalTargetStrokes),
-                                        tolerance: newTol
-                                    )
-                                }
+                            }
+                            Picker("Stroke Tolerance", selection: $engine.radicalStrokeTolerance) {
+                                Text("Exact").tag(Int8(0))
+                                Text("±1").tag(Int8(1))
+                                Text("±2").tag(Int8(2))
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 112, alignment: .center)
+                            .onChange(of: engine.radicalStrokeTolerance) { _, newTol in
+                                engine.searchRadicals(
+                                    selectedIds: engine.radicalSelectedIds,
+                                    targetStrokes: Int16(engine.radicalTargetStrokes),
+                                    tolerance: newTol
+                                )
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 6)
+            }
+            .padding(.horizontal, 4)
 
+            let clearButton = Group {
                 if !engine.radicalSelectedIds.isEmpty || engine.radicalTargetStrokes > 0 {
                     Button {
                         activeSlot = 0
                         engine.searchRadicals(selectedIds: [], targetStrokes: 0, tolerance: 0)
                     } label: {
                         Label("Clear", systemImage: "xmark.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                            .font(compactHeight ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                            .fixedSize()
+                            .padding(.horizontal, compactHeight ? 10 : 12)
+                            .padding(.vertical, compactHeight ? 6 : 8)
                             .background(Capsule().fill(Color.primary.opacity(0.10)))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 14)
 
-            Group {
-                if isRowCompact(layoutWidth, threshold: 840) {
-                    VStack(spacing: 16) {
-                        catalogCard
-                            .frame(maxHeight: 310)
-                        matchesCard
+            let topSlotStrip = Group {
+                if compactHeight {
+                    HStack(spacing: 8) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(0..<7, id: \.self) { slotIdx in
+                                    radicalSlotTile(slotIdx, size: tileSize)
+                                }
+                            }
+                        }
+                        strokeControls
+                        clearButton
                     }
                 } else {
-                    HStack(alignment: .top, spacing: 20) {
-                        catalogCard
-                            .frame(maxWidth: 440)
-                        matchesCard
+                    WrappingHStack(alignment: .center, horizontalSpacing: compactWidth ? 8 : 10, verticalSpacing: 8) {
+                        ForEach(0..<7, id: \.self) { slotIdx in
+                            radicalSlotTile(slotIdx, size: tileSize)
+                        }
+                        strokeControls
+                        clearButton
                     }
                 }
             }
-            .measureWidth(into: $layoutWidth)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
+            .padding(.horizontal, horizPad)
+            .padding(.top, compactHeight ? 6 : 14)
+
+            if compactWidth {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        topSlotStrip
+                        VStack(spacing: 12) {
+                            catalogCard
+                                .frame(height: 290)
+                            matchesCard
+                                .frame(minHeight: 240)
+                        }
+                        .padding(.horizontal, horizPad)
+                        .padding(.bottom, 16)
+                    }
+                }
+            } else {
+                VStack(spacing: compactHeight ? 8 : 16) {
+                    topSlotStrip
+                    HStack(alignment: .top, spacing: compactHeight ? 12 : 20) {
+                        catalogCard
+                            .frame(maxWidth: w < 860 ? 340 : 440)
+                        matchesCard
+                    }
+                    .padding(.horizontal, horizPad)
+                    .padding(.bottom, compactHeight ? 8 : 20)
+                }
+            }
         }
         .onAppear {
             activeSlot = min(6, engine.radicalSelectedIds.count)
         }
+    }
+
+    private func radicalSlotTile(_ slotIdx: Int, size: CGFloat) -> some View {
+        let isFilled = slotIdx < engine.radicalSelectedIds.count
+        let isSelectedSlot = (slotIdx == activeSlot)
+        let radId = isFilled ? engine.radicalSelectedIds[slotIdx] : 0
+        let meta = isFilled ? RadicalCatalog.meta(for: radId) : nil
+        let small = size < 58
+
+        return Button {
+            if isFilled {
+                var updated = engine.radicalSelectedIds
+                updated.remove(at: slotIdx)
+                activeSlot = min(slotIdx, updated.count)
+                engine.searchRadicals(
+                    selectedIds: updated,
+                    targetStrokes: Int16(engine.radicalTargetStrokes),
+                    tolerance: engine.radicalStrokeTolerance
+                )
+            } else {
+                activeSlot = slotIdx
+            }
+        } label: {
+            VStack(spacing: small ? 1 : 2) {
+                Text(isFilled ? (meta?.glyph ?? "?") : "＋")
+                    .font(.system(size: small ? 20 : 26, weight: .bold))
+                    .foregroundStyle(isFilled ? .primary : .secondary)
+
+                Text(isFilled ? (meta?.name ?? "#\(radId)") : "Slot \(slotIdx + 1)")
+                    .font(.system(size: small ? 9 : 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(width: size, height: size)
+            .background {
+                RoundedRectangle(cornerRadius: small ? 12 : 16, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: small ? 12 : 16, style: .continuous)
+                            .strokeBorder(
+                                isSelectedSlot ? Color.accentColor : Color.primary.opacity(0.22),
+                                lineWidth: isSelectedSlot ? 2.5 : 1
+                            )
+                    }
+            }
+        }
+        .buttonStyle(.plain)
+        .help(isFilled ? "Remove \(meta?.glyph ?? "") (\(meta?.name ?? "")) from slot \(slotIdx + 1)" : "Select slot \(slotIdx + 1)")
     }
 
     private var catalogCard: some View {
@@ -10115,7 +10372,7 @@ struct RadicalBuilderView: View {
                 }
 
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 66))], spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 8)], spacing: 8) {
                         ForEach(filteredCatalog) { rad in
                             let isSelected = engine.radicalSelectedIds.contains(rad.id)
                             Button {
@@ -10148,7 +10405,7 @@ struct RadicalBuilderView: View {
                                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                                         .foregroundStyle(isSelected ? Color.accentColor : .secondary.opacity(0.85))
                                 }
-                                .frame(width: 64, height: 64)
+                                .frame(maxWidth: .infinity, minHeight: 62)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12)
                                         .fill(isSelected ? Color.accentColor.opacity(0.28) : Color.primary.opacity(0.06))
@@ -10203,7 +10460,7 @@ struct RadicalBuilderView: View {
                     Spacer()
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 68))], spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], spacing: 10) {
                             ForEach(engine.radicalMatches, id: \.self) { cp in
                                 let meta = engine.kanjiIndexItem(for: cp)
                                 Button {
@@ -10218,7 +10475,7 @@ struct RadicalBuilderView: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
-                                    .frame(width: 66, height: 66)
+                                    .frame(maxWidth: .infinity, minHeight: 64)
                                     .background(RoundedRectangle(cornerRadius: 14).fill(Color.primary.opacity(0.08)))
                                 }
                                 .buttonStyle(.plain)
@@ -10278,7 +10535,7 @@ struct KanjiLookupView: View {
     ]
 
     var body: some View {
-        let compactLookup = isRowCompact(lookupWidth, threshold: 640)
+        let compactLookup = isRowCompact(lookupWidth, threshold: 680)
         VStack(spacing: compactLookup ? 12 : 16) {
             GlassCard(cornerRadius: 20, surface: .content) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -10294,6 +10551,8 @@ struct KanjiLookupView: View {
                                         } label: {
                                             Text(mode.rawValue)
                                                 .font(.caption.weight(active ? .bold : .medium))
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
                                                 .padding(.horizontal, 11)
                                                 .padding(.vertical, 6)
                                                 .background(
@@ -10312,7 +10571,7 @@ struct KanjiLookupView: View {
                                 }
                             }
                             .pickerStyle(.segmented)
-                            .frame(minWidth: 460)
+                            .frame(minWidth: 340, maxWidth: 540)
                             .onChange(of: engine.kanjiLookupMode) { _, _ in
                                 engine.runKanjiLookup()
                             }
@@ -10324,6 +10583,7 @@ struct KanjiLookupView: View {
                             }
                         }
                         .frame(maxWidth: 195)
+                        .fixedSize(horizontal: true, vertical: false)
                         .onChange(of: engine.kanjiLookupSort) { _, _ in
                             engine.runKanjiLookup()
                         }
@@ -10366,25 +10626,31 @@ struct KanjiLookupView: View {
                         Spacer()
                     } else {
                         ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: compactLookup ? 78 : 96))], spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: compactLookup ? 74 : 92), spacing: 10)], spacing: 10) {
                                 ForEach(engine.kanjiLookupResults) { item in
                                     Button {
                                         engine.openKanjiDetail(codepoint: item.codepoint)
                                     } label: {
                                         VStack(spacing: 3) {
-                                            HStack {
+                                            HStack(spacing: 4) {
                                                 Text("\(item.strokes)画")
                                                     .font(.system(size: 10, weight: .bold, design: .rounded))
                                                     .foregroundStyle(.secondary)
-                                                Spacer()
+                                                    .lineLimit(1)
+                                                    .minimumScaleFactor(0.8)
+                                                Spacer(minLength: 2)
                                                 if !item.gradeLabel.isEmpty {
                                                     Text(item.gradeLabel)
                                                         .font(.system(size: 10, weight: .bold))
                                                         .foregroundStyle(Color.accentColor)
+                                                        .lineLimit(1)
+                                                        .minimumScaleFactor(0.8)
                                                 } else if !item.jlptLabel.isEmpty {
                                                     Text(item.jlptLabel)
                                                         .font(.system(size: 10, weight: .bold))
                                                         .foregroundStyle(.green)
+                                                        .lineLimit(1)
+                                                        .minimumScaleFactor(0.8)
                                                 }
                                             }
                                             .padding(.horizontal, 6)
@@ -10399,7 +10665,7 @@ struct KanjiLookupView: View {
                                                 .lineLimit(1)
                                                 .padding(.horizontal, 4)
                                         }
-                                        .frame(width: compactLookup ? 76 : 92, height: compactLookup ? 78 : 88)
+                                        .frame(maxWidth: .infinity, minHeight: compactLookup ? 78 : 88)
                                         .background(
                                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                                 .fill(Color.primary.opacity(0.07))
@@ -10437,8 +10703,9 @@ struct KanjiLookupView: View {
                 WrappingHStack(alignment: .center, horizontalSpacing: 14, verticalSpacing: 8) {
                     Text("Total Strokes:")
                         .font(.subheadline.weight(.semibold))
+                        .fixedSize()
                     Stepper("\(engine.kanjiLookupStrokeCount) strokes", value: $engine.kanjiLookupStrokeCount, in: 1...34)
-                        .frame(width: 170)
+                        .fixedSize(horizontal: true, vertical: false)
                         .onChange(of: engine.kanjiLookupStrokeCount) { _, _ in
                             engine.runKanjiLookup()
                         }
@@ -10449,7 +10716,7 @@ struct KanjiLookupView: View {
                         Text("±2").tag(2)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 150)
+                    .frame(minWidth: 140, maxWidth: 170)
                     .onChange(of: engine.kanjiLookupStrokeTolerance) { _, _ in
                         engine.runKanjiLookup()
                     }
@@ -10460,7 +10727,7 @@ struct KanjiLookupView: View {
                         Text("Kyōiku (G1–G6)").tag(2)
                         Text("JLPT Only").tag(3)
                     }
-                    .frame(width: 170)
+                    .fixedSize(horizontal: true, vertical: false)
                     .onChange(of: engine.kanjiLookupLevelFilter) { _, _ in
                         engine.runKanjiLookup()
                     }
@@ -10516,7 +10783,7 @@ struct KanjiLookupView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.08)))
-                .frame(maxWidth: 420)
+                .frame(minWidth: 220, maxWidth: 420)
 
                 Picker("Scope", selection: $engine.kanjiLookupReadingScope) {
                     Text("All Readings").tag(0)
@@ -10524,13 +10791,14 @@ struct KanjiLookupView: View {
                     Text("Kun'yomi").tag(2)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 240)
+                .frame(minWidth: 220, maxWidth: 260)
                 .onChange(of: engine.kanjiLookupReadingScope) { _, _ in
                     engine.runKanjiLookup()
                 }
 
                 Toggle("Exact", isOn: $engine.kanjiLookupReadingExact)
                     .toggleStyle(.switch)
+                    .fixedSize()
                     .onChange(of: engine.kanjiLookupReadingExact) { _, _ in
                         engine.runKanjiLookup()
                     }
@@ -10577,7 +10845,7 @@ struct KanjiLookupView: View {
                         value: $engine.kanjiLookupSkipPart1,
                         in: 0...25
                     )
-                    .frame(width: 210)
+                    .fixedSize(horizontal: true, vertical: false)
                     .onChange(of: engine.kanjiLookupSkipPart1) { _, _ in
                         engine.runKanjiLookup()
                     }
@@ -10587,7 +10855,7 @@ struct KanjiLookupView: View {
                         value: $engine.kanjiLookupSkipPart2,
                         in: 0...25
                     )
-                    .frame(width: 210)
+                    .fixedSize(horizontal: true, vertical: false)
                     .onChange(of: engine.kanjiLookupSkipPart2) { _, _ in
                         engine.runKanjiLookup()
                     }
@@ -10635,31 +10903,32 @@ struct KanjiLookupView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.08)))
-                .frame(maxWidth: 420)
+                .frame(minWidth: 220, maxWidth: 420)
 
                 Text("0=Lid • 1=Horizontal • 2=Vertical • 3=Dot • 4=Cross • 5=Skewer • 6=Box • 7=Angle • 8=Eight • 9=Small")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
         case .gradeJlpt:
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(gradeOptions, id: \.id) { opt in
-                        let selected = (engine.kanjiLookupGradeFilter == opt.id)
-                        Button {
-                            engine.kanjiLookupGradeFilter = opt.id
-                            engine.runKanjiLookup()
-                        } label: {
-                            Text(opt.label)
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(Capsule().fill(selected ? Color.accentColor : Color.primary.opacity(0.08)))
-                                .foregroundStyle(selected ? .white : .primary)
-                        }
-                        .buttonStyle(.plain)
+            WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(gradeOptions, id: \.id) { opt in
+                    let selected = (engine.kanjiLookupGradeFilter == opt.id)
+                    Button {
+                        engine.kanjiLookupGradeFilter = opt.id
+                        engine.runKanjiLookup()
+                    } label: {
+                        Text(opt.label)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(selected ? Color.accentColor : Color.primary.opacity(0.08)))
+                            .foregroundStyle(selected ? .white : .primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
 

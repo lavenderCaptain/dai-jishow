@@ -154,15 +154,18 @@ struct AboutView: View {
                 HStack(spacing: 8) {
                     Text(credit.name)
                         .font(.callout.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     licenseBadge(credit)
                 }
                 Text(credit.role)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(credit.attribution)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let url = URL(string: credit.url) {
                     Link(destination: url) {
                         Text(credit.url)
@@ -217,6 +220,8 @@ struct AboutView: View {
             Link(destination: licURL) {
                 Text(credit.license)
                     .font(.caption2.weight(.heavy))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -226,6 +231,8 @@ struct AboutView: View {
         } else {
             Text(credit.license)
                 .font(.caption2.weight(.heavy))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -473,16 +480,20 @@ struct HelpSheetView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(row.keys)
                             .font(.caption.monospaced().weight(.bold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Capsule().fill(Color.primary.opacity(0.08)))
-                            .frame(minWidth: isCompactWidth ? 88 : 118, alignment: .leading)
+                            .frame(minWidth: isCompactWidth ? 78 : 118, alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(row.title)
                                 .font(.callout.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(row.detail)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                     }
