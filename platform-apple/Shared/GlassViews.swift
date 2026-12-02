@@ -1106,6 +1106,9 @@ struct FisheyeGraphView: View {
         .sheet(item: $portraitOverflowSheetSide) { choice in
             portraitOverflowSheet(side: choice.side)
         }
+        .onChange(of: expandedOverflowSide) { _, _ in
+            sheetSelectedTier = nil
+        }
     }
 
     @ViewBuilder
@@ -1740,7 +1743,7 @@ struct FisheyeGraphView: View {
                         landscapeControlsBar(w: w, aspectRatio: aspectRatio)
                         #else
                         if !isShortLandscape {
-                            landscapeControlsBar(w: w, aspectRatio: aspectRatio)
+                            iPadLandscapeFilterControlsBar(w: w, aspectRatio: aspectRatio)
                         }
                         #endif
 
@@ -3580,7 +3583,41 @@ struct FisheyeGraphView: View {
     }
 
     @ViewBuilder
+    private func iPadLandscapeFilterControlsBar(w: CGFloat, aspectRatio: Float) -> some View {
+        fisheyeFilterControlsBar(
+            w: w,
+            isPad: true,
+            includePortraitLayout: false,
+            aspectRatio: aspectRatio
+        )
+        .background(
+            GeometryReader { barGeo in
+                Color.clear
+                    .onAppear { controlsHeight = barGeo.size.height }
+                    .onChange(of: barGeo.size.height) { _, newH in controlsHeight = newH }
+            }
+        )
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+    }
+
+    @ViewBuilder
     private func portraitControlsBar(w: CGFloat, isPadPortrait: Bool, aspectRatio: Float) -> some View {
+        fisheyeFilterControlsBar(
+            w: w,
+            isPad: isPadPortrait,
+            includePortraitLayout: true,
+            aspectRatio: aspectRatio
+        )
+    }
+
+    @ViewBuilder
+    private func fisheyeFilterControlsBar(
+        w: CGFloat,
+        isPad: Bool,
+        includePortraitLayout: Bool,
+        aspectRatio: Float
+    ) -> some View {
         let countPresets: [Int] = {
             var base = [6, 7, 10, 12, 16, 24]
             if !base.contains(engine.maxFisheyePerSide) {
@@ -3591,7 +3628,7 @@ struct FisheyeGraphView: View {
         }()
 
         DJGlassContainer(spacing: 8) {
-            HStack(spacing: isPadPortrait ? 10 : 6) {
+            HStack(spacing: isPad ? 10 : 6) {
                 Picker("Graph Mode", selection: $engine.fisheyeMode) {
                     Text("Compounds").tag(DJ_EDGE_COMPOUNDS)
                     Text("Yojijukugo").tag(DJ_EDGE_YOJIJUKUGO)
@@ -3599,9 +3636,11 @@ struct FisheyeGraphView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .controlSize(isPadPortrait ? .regular : .small)
+                .controlSize(isPad ? .regular : .small)
+                .fixedSize()
                 .accessibilityLabel("Graph Mode")
                 .onChange(of: engine.fisheyeMode) { _, _ in
+                    collapseOverflow()
                     portraitScrubSide = nil
                     portraitScrubSigned = nil
                     trackpadStartSigned = nil
@@ -3620,17 +3659,19 @@ struct FisheyeGraphView: View {
                 }
 
                 Menu {
-                    Section("Portrait Layout") {
-                        ForEach(FisheyePortraitLayout.allCases) { layout in
-                            Button {
-                                djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
-                                    engine.fisheyePortraitLayout = layout
+                    if includePortraitLayout {
+                        Section("Portrait Layout") {
+                            ForEach(FisheyePortraitLayout.allCases) { layout in
+                                Button {
+                                    djWithAnimation(reduceMotion, .spring(response: 0.30, dampingFraction: 0.84)) {
+                                        engine.fisheyePortraitLayout = layout
+                                    }
+                                } label: {
+                                    Label(
+                                        layout.label,
+                                        systemImage: engine.fisheyePortraitLayout == layout ? "checkmark" : layout.symbolName
+                                    )
                                 }
-                            } label: {
-                                Label(
-                                    layout.label,
-                                    systemImage: engine.fisheyePortraitLayout == layout ? "checkmark" : layout.symbolName
-                                )
                             }
                         }
                     }
@@ -5367,7 +5408,8 @@ struct FisheyeGraphView: View {
         }
 
         let tileMin: CGFloat = compact ? 40 : 46
-        let columns = [GridItem(.adaptive(minimum: tileMin, maximum: 58), spacing: 6)]
+        let innerGridWidth = max(120, sheetW - 24)
+        let colCount = max(1, Int((innerGridWidth + 6) / (tileMin + 6)))
 
         HStack(spacing: 0) {
             if side == 0 { Spacer(minLength: 0) }
@@ -5409,8 +5451,13 @@ struct FisheyeGraphView: View {
                                     let isActive = sheetSelectedTier == tier
                                     Button {
                                         sheetSelectedTier = tier
-                                        withAnimation(.easeInOut(duration: 0.22)) {
-                                            proxy.scrollTo("sheet-tier-\(tier)", anchor: .top)
+                                        let targetId = "sheet-tier-\(tier)"
+                                        if reduceMotion {
+                                            proxy.scrollTo(targetId, anchor: .top)
+                                        } else {
+                                            withAnimation(.easeInOut(duration: 0.22)) {
+                                                proxy.scrollTo(targetId, anchor: .top)
+                                            }
                                         }
                                     } label: {
                                         HStack(spacing: 4) {
@@ -5426,6 +5473,7 @@ struct FisheyeGraphView: View {
                                         .overlay(
                                             Capsule().strokeBorder(color.opacity(isActive ? 0.85 : 0.35), lineWidth: 1)
                                         )
+                                        .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -5437,7 +5485,7 @@ struct FisheyeGraphView: View {
 
                     Divider().opacity(0.25)
 
-                    // Tier-grouped kanji grid
+                    // Tier-grouped kanji grid (eager layout so ScrollViewReader always resolves exact section offsets)
                     ScrollView {
                         if tiers.isEmpty {
                             Text("No kanji")
@@ -5446,8 +5494,11 @@ struct FisheyeGraphView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 28)
                         } else {
-                            LazyVStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    let rows: [[FisheyeNode]] = stride(from: 0, to: groupNodes.count, by: colCount).map { start in
+                                        Array(groupNodes[start..<min(start + colCount, groupNodes.count)])
+                                    }
                                     VStack(alignment: .leading, spacing: 6) {
                                         HStack(spacing: 6) {
                                             Text(label)
@@ -5457,59 +5508,71 @@ struct FisheyeGraphView: View {
                                                 .font(.caption2.weight(.semibold))
                                                 .foregroundStyle(.secondary)
                                         }
-                                        .id("sheet-tier-\(tier)")
 
-                                        LazyVGrid(columns: columns, spacing: 6) {
-                                            ForEach(groupNodes) { node in
-                                                let isSel = engine.selectedFisheyeNode?.id == node.id
-                                                let isHov = engine.hoveredFisheyeNode?.id == node.id
-                                                let highlighted = isSel || isHov
+                                        VStack(spacing: 6) {
+                                            ForEach(Array(rows.enumerated()), id: \.offset) { _, rowNodes in
+                                                HStack(spacing: 6) {
+                                                    ForEach(rowNodes) { node in
+                                                        let isSel = engine.selectedFisheyeNode?.id == node.id
+                                                        let isHov = engine.hoveredFisheyeNode?.id == node.id
+                                                        let highlighted = isSel || isHov
 
-                                                Button {
-                                                    if isSel {
-                                                        engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
-                                                    } else {
-                                                        djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
-                                                            engine.selectedFisheyeNode = node
-                                                        }
-                                                    }
-                                                } label: {
-                                                    VStack(spacing: 1) {
-                                                        Text(node.glyph)
-                                                            .font(.system(size: compact ? 16 : 18, weight: highlighted ? .bold : .semibold))
-                                                            .foregroundStyle(.primary)
-                                                        if engine.showFisheyePercentages {
-                                                            Text(node.shareText)
-                                                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                                                                .foregroundStyle(node.tierColor)
-                                                                .lineLimit(1)
-                                                        }
-                                                    }
-                                                    .frame(maxWidth: .infinity)
-                                                    .frame(height: compact ? 38 : 44)
-                                                    .background(
-                                                        RoundedRectangle(cornerRadius: 8)
-                                                            .fill(node.tierColor.opacity(highlighted ? 0.34 : 0.14))
-                                                    )
-                                                    .overlay(
-                                                        RoundedRectangle(cornerRadius: 8)
-                                                            .strokeBorder(
-                                                                highlighted ? Color.primary : node.tierColor.opacity(0.60),
-                                                                lineWidth: highlighted ? 1.8 : 1.0
+                                                        Button {
+                                                            if isSel {
+                                                                engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                                            } else {
+                                                                djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                                                    engine.selectedFisheyeNode = node
+                                                                }
+                                                            }
+                                                        } label: {
+                                                            VStack(spacing: 1) {
+                                                                Text(node.glyph)
+                                                                    .font(.system(size: compact ? 16 : 18, weight: highlighted ? .bold : .semibold))
+                                                                    .foregroundStyle(.primary)
+                                                                if engine.showFisheyePercentages {
+                                                                    Text(node.shareText)
+                                                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                                                        .foregroundStyle(node.tierColor)
+                                                                        .lineLimit(1)
+                                                                }
+                                                            }
+                                                            .frame(maxWidth: .infinity)
+                                                            .frame(height: compact ? 38 : 44)
+                                                            .background(
+                                                                RoundedRectangle(cornerRadius: 8)
+                                                                    .fill(node.tierColor.opacity(highlighted ? 0.34 : 0.14))
                                                             )
-                                                    )
-                                                }
-                                                .buttonStyle(.plain)
-                                                .onHover { hovering in
-                                                    if hovering {
-                                                        engine.hoveredFisheyeNode = node
-                                                    } else if engine.hoveredFisheyeNode?.id == node.id {
-                                                        engine.hoveredFisheyeNode = nil
+                                                            .overlay(
+                                                                RoundedRectangle(cornerRadius: 8)
+                                                                    .strokeBorder(
+                                                                        highlighted ? Color.primary : node.tierColor.opacity(0.60),
+                                                                        lineWidth: highlighted ? 1.8 : 1.0
+                                                                    )
+                                                            )
+                                                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                                                        }
+                                                        .buttonStyle(.plain)
+                                                        .onHover { hovering in
+                                                            if hovering {
+                                                                engine.hoveredFisheyeNode = node
+                                                            } else if engine.hoveredFisheyeNode?.id == node.id {
+                                                                engine.hoveredFisheyeNode = nil
+                                                            }
+                                                        }
+                                                    }
+                                                    if rowNodes.count < colCount {
+                                                        ForEach(0..<(colCount - rowNodes.count), id: \.self) { _ in
+                                                            Color.clear
+                                                                .frame(maxWidth: .infinity)
+                                                                .frame(height: compact ? 38 : 44)
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
+                                    .id("sheet-tier-\(tier)")
                                 }
                             }
                             .padding(.horizontal, 12)
@@ -5908,7 +5971,8 @@ struct FisheyeGraphView: View {
         }
 
         let tileMin: CGFloat = isPadPortrait ? 46 : 42
-        let columns = [GridItem(.adaptive(minimum: tileMin, maximum: 58), spacing: 6)]
+        let innerGridWidth = max(120, sheetW - 28)
+        let colCount = max(1, Int((innerGridWidth + 6) / (tileMin + 6)))
 
         VStack(spacing: 0) {
             if side == 0 { Spacer(minLength: 0) }
@@ -5946,8 +6010,13 @@ struct FisheyeGraphView: View {
                                     let isActive = sheetSelectedTier == tier
                                     Button {
                                         sheetSelectedTier = tier
-                                        withAnimation(.easeInOut(duration: 0.22)) {
-                                            proxy.scrollTo("hemi-tier-\(tier)", anchor: .top)
+                                        let targetId = "hemi-tier-\(tier)"
+                                        if reduceMotion {
+                                            proxy.scrollTo(targetId, anchor: .top)
+                                        } else {
+                                            withAnimation(.easeInOut(duration: 0.22)) {
+                                                proxy.scrollTo(targetId, anchor: .top)
+                                            }
                                         }
                                     } label: {
                                         HStack(spacing: 4) {
@@ -5959,6 +6028,7 @@ struct FisheyeGraphView: View {
                                         .padding(.vertical, 4)
                                         .background(Capsule().fill(color.opacity(isActive ? 0.26 : 0.12)))
                                         .overlay(Capsule().strokeBorder(color.opacity(isActive ? 0.85 : 0.35), lineWidth: 1))
+                                        .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -5978,8 +6048,11 @@ struct FisheyeGraphView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 24)
                         } else {
-                            LazyVStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 ForEach(tiers, id: \.0) { tier, label, color, groupNodes in
+                                    let rows: [[FisheyeNode]] = stride(from: 0, to: groupNodes.count, by: colCount).map { start in
+                                        Array(groupNodes[start..<min(start + colCount, groupNodes.count)])
+                                    }
                                     VStack(alignment: .leading, spacing: 6) {
                                         HStack(spacing: 6) {
                                             Text(label)
@@ -5989,41 +6062,53 @@ struct FisheyeGraphView: View {
                                                 .font(.caption2.weight(.semibold))
                                                 .foregroundStyle(.secondary)
                                         }
-                                        .id("hemi-tier-\(tier)")
 
-                                        LazyVGrid(columns: columns, spacing: 6) {
-                                            ForEach(groupNodes) { node in
-                                                let isSel = engine.selectedFisheyeNode?.id == node.id
-                                                Button {
-                                                    if isSel {
-                                                        engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
-                                                    } else {
-                                                        djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
-                                                            engine.selectedFisheyeNode = node
+                                        VStack(spacing: 6) {
+                                            ForEach(Array(rows.enumerated()), id: \.offset) { _, rowNodes in
+                                                HStack(spacing: 6) {
+                                                    ForEach(rowNodes) { node in
+                                                        let isSel = engine.selectedFisheyeNode?.id == node.id
+                                                        Button {
+                                                            if isSel {
+                                                                engine.openFisheye(codepoint: node.codepoint, recordHistory: true)
+                                                            } else {
+                                                                djWithAnimation(reduceMotion, .spring(response: 0.22, dampingFraction: 0.82)) {
+                                                                    engine.selectedFisheyeNode = node
+                                                                }
+                                                                triggerPortraitSelectionHaptic(for: node.id)
+                                                            }
+                                                        } label: {
+                                                            VStack(spacing: 1) {
+                                                                Text(node.glyph)
+                                                                    .font(.system(size: isPadPortrait ? 18 : 16, weight: isSel ? .bold : .semibold))
+                                                                    .foregroundStyle(.primary)
+                                                                if engine.showFisheyePercentages {
+                                                                    Text(node.shareText)
+                                                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                                                        .foregroundStyle(node.tierColor)
+                                                                        .lineLimit(1)
+                                                                }
+                                                            }
+                                                            .frame(maxWidth: .infinity)
+                                                            .frame(height: isPadPortrait ? 44 : 38)
+                                                            .background(RoundedRectangle(cornerRadius: 8).fill(node.tierColor.opacity(isSel ? 0.34 : 0.14)))
+                                                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isSel ? Color.primary : node.tierColor.opacity(0.60), lineWidth: isSel ? 1.8 : 1.0))
+                                                            .contentShape(RoundedRectangle(cornerRadius: 8))
                                                         }
-                                                        triggerPortraitSelectionHaptic(for: node.id)
+                                                        .buttonStyle(.plain)
                                                     }
-                                                } label: {
-                                                    VStack(spacing: 1) {
-                                                        Text(node.glyph)
-                                                            .font(.system(size: isPadPortrait ? 18 : 16, weight: isSel ? .bold : .semibold))
-                                                            .foregroundStyle(.primary)
-                                                        if engine.showFisheyePercentages {
-                                                            Text(node.shareText)
-                                                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                                                                .foregroundStyle(node.tierColor)
-                                                                .lineLimit(1)
+                                                    if rowNodes.count < colCount {
+                                                        ForEach(0..<(colCount - rowNodes.count), id: \.self) { _ in
+                                                            Color.clear
+                                                                .frame(maxWidth: .infinity)
+                                                                .frame(height: isPadPortrait ? 44 : 38)
                                                         }
                                                     }
-                                                    .frame(maxWidth: .infinity)
-                                                    .frame(height: isPadPortrait ? 44 : 38)
-                                                    .background(RoundedRectangle(cornerRadius: 8).fill(node.tierColor.opacity(isSel ? 0.34 : 0.14)))
-                                                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isSel ? Color.primary : node.tierColor.opacity(0.60), lineWidth: isSel ? 1.8 : 1.0))
                                                 }
-                                                .buttonStyle(.plain)
                                             }
                                         }
                                     }
+                                    .id("hemi-tier-\(tier)")
                                 }
                             }
                             .padding(.horizontal, 14)
@@ -7221,7 +7306,6 @@ struct WordEntryView: View {
     @State private var peekedKana: Bool = false
     @State private var copiedInflectionId: String? = nil
     @State private var entryToast: String? = nil
-    @State private var heroWidth: CGFloat = 1000
     @State private var pendingExport: DJExportRequest? = nil
     @State private var isExportPresented: Bool = false
     #if !os(macOS)
@@ -7236,8 +7320,8 @@ struct WordEntryView: View {
         #endif
     }
 
-    private var isCardCompact: Bool {
-        isCompactWidth || isRowCompact(heroWidth, threshold: 520)
+    private func isCardCompact(for availableWidth: CGFloat) -> Bool {
+        isCompactWidth || availableWidth < 520
     }
 
     private var insights: WordLexicalInsights {
@@ -7307,19 +7391,25 @@ struct WordEntryView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                headerHeroCard
-                if engine.isWordCockpitExpanded {
-                    cockpitDashboardContent
-                } else {
-                    readerCompactContent
+        GeometryReader { viewportGeo in
+            let viewportWidth = max(1, viewportGeo.size.width)
+            let horizontalPad: CGFloat = isCompactWidth ? 14 : 24
+            let contentWidth = max(1, min(viewportWidth, 1080) - horizontalPad * 2)
+            let compactCard = isCardCompact(for: contentWidth)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    headerHeroCard(availableWidth: contentWidth, compact: compactCard)
+                    if engine.isWordCockpitExpanded {
+                        cockpitDashboardContent(compact: compactCard)
+                    } else {
+                        readerCompactContent(compact: compactCard)
+                    }
                 }
-            }
-            .padding(isCompactWidth ? 14 : 24)
-            .frame(maxWidth: 1080)
-            .frame(maxWidth: .infinity)
-            .textSelection(.enabled)
+                .padding(horizontalPad)
+                .frame(maxWidth: 1080)
+                .frame(width: viewportWidth)
+                .textSelection(.enabled)
             .contextMenu {
                 Button {
                     SpeechEngine.shared.speak(entry.header.kanaHead)
@@ -7373,6 +7463,7 @@ struct WordEntryView: View {
         .onChange(of: engine.recallMode) { _, _ in
             peekedGloss = false
             peekedKana = false
+        }
         }
     }
 
@@ -7455,8 +7546,8 @@ struct WordEntryView: View {
         }
     }
 
-    private var heroControlsCluster: some View {
-        VStack(alignment: isRowCompact(heroWidth, threshold: 780) ? .leading : .trailing, spacing: 10) {
+    private func heroControlsCluster(stackHero: Bool) -> some View {
+        VStack(alignment: stackHero ? .leading : .trailing, spacing: 10) {
             WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 8) {
                 BookmarkDeckControl(
                     engine: engine,
@@ -7589,29 +7680,27 @@ struct WordEntryView: View {
         }
     }
 
-    private var headerHeroCard: some View {
-        let pad: CGFloat = isCardCompact ? 14 : 20
+    private func headerHeroCard(availableWidth: CGFloat, compact: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 20
+        let stackHero = availableWidth < 740
         return GlassCard(cornerRadius: 22, surface: .content) {
-            VStack(alignment: .leading, spacing: isCardCompact ? 12 : 14) {
-                Group {
-                    if isRowCompact(heroWidth, threshold: 780) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            heroHeadwordCluster
-                            heroControlsCluster
-                        }
-                    } else {
-                        HStack(alignment: .top, spacing: 16) {
-                            heroHeadwordCluster
-                            Spacer(minLength: 12)
-                            heroControlsCluster
-                        }
+            VStack(alignment: .leading, spacing: compact ? 12 : 14) {
+                if stackHero {
+                    VStack(alignment: .leading, spacing: 12) {
+                        heroHeadwordCluster
+                        heroControlsCluster(stackHero: true)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        heroHeadwordCluster
+                        Spacer(minLength: 12)
+                        heroControlsCluster(stackHero: false)
                     }
                 }
-                .measureWidth(into: $heroWidth)
 
                 // Pitch Accent Visual Contour & Popularity Meter
                 if pitchContour != nil || !entry.header.variantList.isEmpty {
-                    let freqMeter = VStack(alignment: isCardCompact ? .leading : .trailing, spacing: 4) {
+                    let freqMeter = VStack(alignment: compact ? .leading : .trailing, spacing: 4) {
                         Text("Corpus Frequency")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -7624,7 +7713,7 @@ struct WordEntryView: View {
                                     .frame(width: max(12, barGeo.size.width * insights.telemetry.popularityRatio))
                             }
                         }
-                        .frame(width: isCardCompact ? 148 : 112, height: 6)
+                        .frame(width: compact ? 148 : 112, height: 6)
                     }
                     .help("Corpus frequency meter — how common this word is in the corpus, from rare (short bar) to very common (full bar).")
 
@@ -7693,60 +7782,60 @@ struct WordEntryView: View {
 
     // MARK: - 2A. Reader Mode (Clean Distraction-Free Definitions + Sentences)
 
-    private var readerCompactContent: some View {
+    private func readerCompactContent(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            definitionsSection
-            transitivityPairBanner
+            definitionsSection(compact: compact)
+            transitivityPairBanner(compact: compact)
             if !activeSentences.isEmpty {
-                sentencesSection
+                sentencesSection(compact: compact)
             }
         }
     }
 
     // MARK: - 2B. Cockpit Mode (Full Multi-Dimensional Lexical Dashboard)
 
-    private var cockpitDashboardContent: some View {
+    private func cockpitDashboardContent(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             // Kanji DNA Strip (Per-Kanji Breakdown + Active Reading Highlight)
             if !insights.kanjiDNA.isEmpty {
-                kanjiDNASection
+                kanjiDNASection(compact: compact)
             }
 
             // Contextual Senses + Transitivity Pair
-            definitionsSection
-            transitivityPairBanner
+            definitionsSection(compact: compact)
+            transitivityPairBanner(compact: compact)
 
             // Homonyms (同音異義語)
             if !insights.homonyms.isEmpty {
-                homonymsSection
+                homonymsSection(compact: compact)
             }
 
             // Word Family (Prefix & Suffix Compounds)
             if !insights.prefixCompounds.isEmpty || !insights.suffixCompounds.isEmpty {
-                wordFamilySection
+                wordFamilySection(compact: compact)
             }
 
             // Idioms, Yojijukugo & Proverbs
             if !insights.idioms.isEmpty {
-                idiomsSection
+                idiomsSection(compact: compact)
             }
 
             // Corpus Collocations + Example Sentences
             if !insights.collocations.isEmpty || !activeSentences.isEmpty {
-                sentencesAndCollocationsSection
+                sentencesAndCollocationsSection(compact: compact)
             }
 
             // Verb / Adjective Inflection Matrix
             if !insights.inflections.isEmpty, let header = insights.inflectionHeader {
-                inflectionMatrixSection(title: header, forms: insights.inflections)
+                inflectionMatrixSection(title: header, forms: insights.inflections, compact: compact)
             }
         }
     }
 
     // MARK: - Kanji DNA Breakdown Strip
 
-    private var kanjiDNASection: some View {
-        let pad: CGFloat = isCardCompact ? 14 : 18
+    private func kanjiDNASection(compact: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
@@ -7774,8 +7863,8 @@ struct WordEntryView: View {
                         } label: {
                             HStack(alignment: .top, spacing: 12) {
                                 Text(k.glyph)
-                                    .font(.system(size: isCardCompact ? 32 : 36, weight: .bold))
-                                    .frame(width: isCardCompact ? 48 : 54, height: isCardCompact ? 48 : 54)
+                                    .font(.system(size: compact ? 32 : 36, weight: .bold))
+                                    .frame(width: compact ? 48 : 54, height: compact ? 48 : 54)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(Color.primary.opacity(0.08))
@@ -7785,7 +7874,7 @@ struct WordEntryView: View {
                                     HStack(spacing: 6) {
                                         Text(hideGlossActive ? "Kanji" : (k.meanings.split(separator: ";").first.map(String.init) ?? "Kanji"))
                                             .font(.subheadline.weight(.bold))
-                                            .lineLimit(1)
+                                            .lineLimit(2)
                                         if k.strokes > 0 {
                                             Text("\(k.strokes)画")
                                                 .font(.caption2.weight(.semibold))
@@ -7832,7 +7921,7 @@ struct WordEntryView: View {
                                 }
                             }
                             .padding(12)
-                            .frame(maxWidth: isCardCompact ? .infinity : nil, alignment: .leading)
+                            .frame(maxWidth: compact ? .infinity : nil, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(Color.primary.opacity(0.05))
@@ -7882,8 +7971,8 @@ struct WordEntryView: View {
 
     // MARK: - Contextual Senses Section
 
-    private var definitionsSection: some View {
-        let pad: CGFloat = isCardCompact ? 14 : 18
+    private func definitionsSection(compact: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -7988,7 +8077,7 @@ struct WordEntryView: View {
     // MARK: - Transitivity Pair Banner (自他ペア)
 
     @ViewBuilder
-    private var transitivityPairBanner: some View {
+    private func transitivityPairBanner(compact: Bool) -> some View {
         if entry.header.pairEntryId > 0 {
             GlassCard(cornerRadius: 16, surface: .content) {
                 WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 8) {
@@ -8024,7 +8113,7 @@ struct WordEntryView: View {
                     .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, isCardCompact ? 14 : 18)
+                .padding(.horizontal, compact ? 14 : 18)
                 .padding(.vertical, 12)
             }
         }
@@ -8032,12 +8121,12 @@ struct WordEntryView: View {
 
     // MARK: - Homonyms Section (同音異義語)
 
-    private var homonymsSection: some View {
+    private func homonymsSection(compact: Bool) -> some View {
         let limit = 10
         let items = insights.homonyms
         let visible = showAllHomonyms ? items : Array(items.prefix(limit))
         let hasMore = items.count > limit
-        let pad: CGFloat = isCardCompact ? 14 : 18
+        let pad: CGFloat = compact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
@@ -8067,7 +8156,8 @@ struct WordEntryView: View {
                                 HStack(spacing: 6) {
                                     Text(hit.displayHeadword)
                                         .font(.headline.weight(.bold))
-                                        .lineLimit(1)
+                                        .lineLimit(2)
+                                        .minimumScaleFactor(0.85)
                                     if hit.pitchAccent != 255 && !hideKanaActive {
                                         Text("[\(hit.pitchAccent)]")
                                             .font(.caption2.monospacedDigit().weight(.semibold))
@@ -8078,7 +8168,7 @@ struct WordEntryView: View {
                                     Text(hit.primaryGloss)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                                        .lineLimit(3)
                                 }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -8117,7 +8207,7 @@ struct WordEntryView: View {
 
     // MARK: - Word Family Section (Prefix & Suffix Compounds)
 
-    private var wordFamilySection: some View {
+    private func wordFamilySection(compact: Bool) -> some View {
         GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Word Family • Compounds", systemImage: "point.3.connected.trianglepath.dotted")
@@ -8133,7 +8223,7 @@ struct WordEntryView: View {
                     compoundGroupRow(title: "Ends with 〜\(entry.header.displayHeadword)", items: insights.suffixCompounds, isExpanded: $showAllSuffixCompounds)
                 }
             }
-            .padding(isCardCompact ? 14 : 18)
+            .padding(compact ? 14 : 18)
         }
     }
 
@@ -8167,18 +8257,20 @@ struct WordEntryView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(hit.displayHeadword)
                                 .font(.headline.weight(.bold))
-                                .lineLimit(1)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
                             if !hideKanaActive {
                                 Text(hit.kanaHead)
                                     .font(.caption)
                                     .foregroundStyle(Color.accentColor)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.85)
                             }
                             if !hideGlossActive {
                                 Text(hit.primaryGloss)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -8211,8 +8303,8 @@ struct WordEntryView: View {
 
     // MARK: - Idioms, Yojijukugo & Proverbs Section
 
-    private var idiomsSection: some View {
-        let pad: CGFloat = isCardCompact ? 14 : 18
+    private func idiomsSection(compact: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -8241,7 +8333,8 @@ struct WordEntryView: View {
                                 HStack(spacing: 6) {
                                     Text(idiom.displayHeadword)
                                         .font(.headline.weight(.bold))
-                                        .lineLimit(1)
+                                        .lineLimit(2)
+                                        .minimumScaleFactor(0.85)
                                     Text(idiom.shortKindLabel)
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 6)
@@ -8254,13 +8347,14 @@ struct WordEntryView: View {
                                     Text(idiom.kanaHead)
                                         .font(.caption)
                                         .foregroundStyle(Color.accentColor)
-                                        .lineLimit(1)
+                                        .lineLimit(2)
+                                        .minimumScaleFactor(0.85)
                                 }
                                 if !hideGlossActive && !idiom.figurativeGloss.isEmpty {
                                     Text(idiom.figurativeGloss)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                                        .lineLimit(3)
                                 }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -8284,7 +8378,7 @@ struct WordEntryView: View {
 
     // MARK: - Corpus Collocations & Sentences Section
 
-    private var sentencesAndCollocationsSection: some View {
+    private func sentencesAndCollocationsSection(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if !insights.collocations.isEmpty {
                 GlassCard(cornerRadius: 18, surface: .content) {
@@ -8350,15 +8444,15 @@ struct WordEntryView: View {
             }
 
             if !activeSentences.isEmpty {
-                sentencesSection
+                sentencesSection(compact: compact)
             }
         }
     }
 
-    private var sentencesSection: some View {
+    private func sentencesSection(compact: Bool) -> some View {
         let sourceSentences = displayedSentences
         let visibleList = showAllSentences ? sourceSentences : Array(sourceSentences.prefix(4))
-        let pad: CGFloat = isCardCompact ? 14 : 18
+        let pad: CGFloat = compact ? 14 : 18
 
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 14) {
@@ -8442,8 +8536,8 @@ struct WordEntryView: View {
 
     // MARK: - Verb / Adjective Conjugation Matrix
 
-    private func inflectionMatrixSection(title: String, forms: [InflectionForm]) -> some View {
-        let pad: CGFloat = isCardCompact ? 14 : 18
+    private func inflectionMatrixSection(title: String, forms: [InflectionForm], compact: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 18
         return GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
@@ -8811,15 +8905,6 @@ struct KanjiDetailView: View {
     @State private var strokeTask: Task<Void, Never>? = nil
     @State private var peekedKana: Bool = false
     @State private var peekedGloss: Bool = false
-    @State private var headerWidth: CGFloat = 1000
-
-    private var isDetailCompact: Bool {
-        isRowCompact(headerWidth, threshold: 600)
-    }
-
-    private var isHeaderActionCompact: Bool {
-        isRowCompact(headerWidth, threshold: 540)
-    }
 
     private var hideKanaActive: Bool {
         engine.recallMode == .hideKana && !peekedKana
@@ -8864,298 +8949,350 @@ struct KanjiDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let title = kanji.specialCaseTitle, let explanation = kanji.specialCaseExplanation {
-                    GlassCard(cornerRadius: 18, highlightOpacity: 0.36, surface: .content) {
-                        HStack(alignment: .top, spacing: 14) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(.orange)
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(title)
-                                    .font(.headline.weight(.bold))
-                                Text(explanation)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-                        .padding(18)
-                    }
-                }
+        GeometryReader { viewportGeo in
+            let viewportWidth = max(1, viewportGeo.size.width)
+            let viewportHeight = max(1, viewportGeo.size.height)
+            let isShortLandscape = viewportWidth > viewportHeight && viewportHeight < 520
+            let isDetailCompact = viewportWidth < 600
+            let useSideBySideHero = isShortLandscape ? (viewportWidth >= 540) : (viewportWidth >= 760)
+            let strokeCanvasSize: CGFloat = isShortLandscape
+                ? min(156, max(120, viewportHeight - 130))
+                : (isDetailCompact ? min(240, max(180, viewportWidth - 88)) : 240)
+            let compactRelated = viewportWidth < 560
+            let outerPadding: CGFloat = isShortLandscape ? 12 : (isDetailCompact ? 14 : 28)
+            let cardPadding: CGFloat = (isShortLandscape || isDetailCompact) ? 14 : 20
 
-                Group {
-                    if isRowCompact(headerWidth, threshold: 760) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            strokeVectorCard
-                                .frame(maxWidth: .infinity)
-                            kanjiInfoCard
+            ScrollView {
+                VStack(alignment: .leading, spacing: isShortLandscape ? 14 : 20) {
+                    if let title = kanji.specialCaseTitle, let explanation = kanji.specialCaseExplanation {
+                        GlassCard(cornerRadius: 18, highlightOpacity: 0.36, surface: .content) {
+                            HStack(alignment: .top, spacing: 14) {
+                                Image(systemName: "info.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.orange)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(title)
+                                        .font(.headline.weight(.bold))
+                                    Text(explanation)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(18)
+                        }
+                    }
+
+                    if useSideBySideHero {
+                        HStack(alignment: .top, spacing: isShortLandscape ? 14 : 22) {
+                            kanjiInfoCard(compactPadding: isShortLandscape || isDetailCompact, compactGlyph: isShortLandscape)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            strokeVectorCard(canvasSize: strokeCanvasSize, compact: isShortLandscape)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     } else {
-                        HStack(alignment: .top, spacing: 22) {
-                            strokeVectorCard
-                            kanjiInfoCard
+                        VStack(alignment: .leading, spacing: 18) {
+                            kanjiInfoCard(compactPadding: isDetailCompact, compactGlyph: isDetailCompact)
+                            strokeVectorCard(canvasSize: strokeCanvasSize, compact: false)
+                                .frame(maxWidth: .infinity)
                         }
                     }
-                }
-                .measureWidth(into: $headerWidth)
 
-                if !kanji.idioms.isEmpty {
-                    GlassCard(cornerRadius: 20, surface: .content) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Label("Idioms, Yojijukugo & Proverbs", systemImage: "quote.opening")
-                                    .font(.headline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                Spacer(minLength: 4)
-                                Text("\(kanji.idioms.count) expressions")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize()
-                            }
-
-                            LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)],
-                                alignment: .leading,
-                                spacing: 10
-                            ) {
-                                ForEach(kanji.idioms) { idiom in
-                                    Button {
-                                        engine.openWordEntry(entryId: idiom.entryId)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            HStack(spacing: 6) {
-                                                Text(idiom.displayHeadword)
-                                                    .font(.headline.weight(.bold))
-                                                    .lineLimit(1)
-                                                Text(idiom.shortKindLabel)
-                                                    .font(.caption2.weight(.bold))
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(Capsule().fill(Color.orange.opacity(0.18)))
-                                                    .foregroundStyle(.orange)
-                                                    .fixedSize()
-                                            }
-                                            if !hideKanaActive && !idiom.kanaHead.isEmpty {
-                                                Text(idiom.kanaHead)
-                                                    .font(.caption)
-                                                    .foregroundStyle(Color.accentColor)
-                                                    .lineLimit(1)
-                                            }
-                                            if !hideGlossActive && !idiom.figurativeGloss.isEmpty {
-                                                Text(idiom.figurativeGloss)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(2)
-                                            }
-                                        }
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                                        .padding(12)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .fill(Color.primary.opacity(0.055))
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                        .strokeBorder(Color.primary.opacity(0.11), lineWidth: 1)
-                                                )
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(isDetailCompact ? 14 : 20)
-                    }
-                }
-
-                if !kanji.standaloneEntries.isEmpty {
-                    GlassCard(cornerRadius: 20, surface: .content) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("Standalone Dictionary Entries (\(kanji.glyph))")
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-
-                            ForEach(kanji.standaloneEntries, id: \.header.id) { entry in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 6) {
-                                        Text(entry.header.displayHeadword)
-                                            .font(.title2.weight(.bold))
-                                            .fixedSize()
-                                        if !entry.header.kanaHead.isEmpty && !hideKanaActive {
-                                            Text(entry.header.kanaHead)
-                                                .font(.headline)
-                                                .foregroundStyle(Color.accentColor)
-                                                .fixedSize()
-                                        }
-                                        if !entry.header.kanaHead.isEmpty {
-                                            SpeakerButton(
-                                                text: entry.header.kanaHead,
-                                                variant: .compact,
-                                                extraHelp: "Hear standalone pronunciation of \(entry.header.displayHeadword)"
-                                            )
-                                            .fixedSize()
-                                        }
-                                        if entry.header.pitchAccent != 255 && !hideKanaActive {
-                                            Text("[\(entry.header.pitchAccent)]")
-                                                .font(.caption.monospacedDigit())
-                                                .foregroundStyle(.secondary)
-                                                .fixedSize()
-                                        }
-                                        Button {
-                                            engine.openWordEntry(entryId: entry.header.id)
-                                        } label: {
-                                            Label("Full Entry", systemImage: "arrow.up.forward.circle.fill")
-                                                .font(.caption.weight(.semibold))
-                                                .fixedSize()
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 5)
-                                                .background(Capsule().fill(Color.primary.opacity(0.10)))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-
-                                    if !hideGlossActive {
-                                        ForEach(entry.senses) { sense in
-                                            HStack(alignment: .top, spacing: 8) {
-                                                Text("\(sense.id + 1).")
-                                                    .font(.subheadline.monospacedDigit().weight(.bold))
-                                                    .foregroundStyle(.secondary)
-                                                Text(sense.enGlosses)
-                                                    .font(.body)
-                                                    .textSelection(.enabled)
-                                            }
-                                        }
-                                    }
-                                }
-                                if entry.header.id != kanji.standaloneEntries.last?.header.id {
-                                    Divider().opacity(0.3)
-                                }
-                            }
-                        }
-                        .padding(isDetailCompact ? 14 : 20)
-                    }
-                }
-
-                if !kanji.relatedWords.isEmpty {
-                    GlassCard(cornerRadius: 20, surface: .content) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
-                                    Text("Vocabulary & Compounds Containing \(kanji.glyph)")
+                    if !kanji.idioms.isEmpty {
+                        GlassCard(cornerRadius: 20, surface: .content) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Label("Idioms, Yojijukugo & Proverbs", systemImage: "quote.opening")
                                         .font(.headline)
                                         .foregroundStyle(.secondary)
-                                        .help("Every dictionary word that contains this kanji, sorted by how often it appears in the corpus. Switch the view to only show words that start with, or end with, the kanji.")
-                                    Text("\(displayRelatedWords.count) of \(kanji.relatedWords.count) words")
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                    Spacer(minLength: 4)
+                                    Text("\(kanji.idioms.count) expressions")
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                         .fixedSize()
                                 }
 
-                                Picker("Display mode", selection: $engine.kanjiRelatedMode) {
-                                    ForEach(KanjiRelatedDisplayMode.allCases) { mode in
-                                        Text(mode.id).tag(mode)
-                                    }
-                                }
-                                .pickerStyle(.segmented)
-                                .fixedSize()
-                                .help(engine.kanjiRelatedMode.help)
-                            }
-
-                            if displayRelatedWords.isEmpty {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "magnifyingglass")
-                                        .foregroundStyle(.secondary)
-                                    Text("No words \(engine.kanjiRelatedMode == .startsWith ? "start with" : "end with") \(kanji.glyph) in this view.")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
-                            } else {
-                                ForEach(displayRelatedWords) { word in
-                                    Button {
-                                        engine.openWordEntry(entryId: word.id)
-                                    } label: {
-                                        let compactRelated = isRowCompact(headerWidth, threshold: 560)
-                                        HStack(alignment: .firstTextBaseline, spacing: compactRelated ? 8 : 12) {
-                                            Text(word.displayHeadword)
-                                                .font(.headline.weight(.bold))
-                                                .lineLimit(1)
-                                                .frame(minWidth: compactRelated ? 44 : 96, alignment: .leading)
-
-                                            if !hideKanaActive {
-                                                Text(word.kanaHead)
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(Color.accentColor)
-                                                    .frame(minWidth: compactRelated ? 52 : 110, alignment: .leading)
-                                                    .lineLimit(1)
+                                LazyVGrid(
+                                    columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)],
+                                    alignment: .leading,
+                                    spacing: 10
+                                ) {
+                                    ForEach(kanji.idioms) { idiom in
+                                        Button {
+                                            engine.openWordEntry(entryId: idiom.entryId)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                HStack(spacing: 6) {
+                                                    Text(idiom.displayHeadword)
+                                                        .font(.headline.weight(.bold))
+                                                        .lineLimit(2)
+                                                        .minimumScaleFactor(0.85)
+                                                    Text(idiom.shortKindLabel)
+                                                        .font(.caption2.weight(.bold))
+                                                        .padding(.horizontal, 6)
+                                                        .padding(.vertical, 2)
+                                                        .background(Capsule().fill(Color.orange.opacity(0.18)))
+                                                        .foregroundStyle(.orange)
+                                                        .fixedSize()
+                                                }
+                                                if !hideKanaActive && !idiom.kanaHead.isEmpty {
+                                                    Text(idiom.kanaHead)
+                                                        .font(.caption)
+                                                        .foregroundStyle(Color.accentColor)
+                                                        .lineLimit(2)
+                                                        .minimumScaleFactor(0.85)
+                                                }
+                                                if !hideGlossActive && !idiom.figurativeGloss.isEmpty {
+                                                    Text(idiom.figurativeGloss)
+                                                        .font(.caption)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(3)
+                                                }
                                             }
-
-                                            if !hideGlossActive {
-                                                Text(word.primaryGloss)
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(2)
-                                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                            } else {
-                                                Spacer(minLength: 4)
-                                            }
-
-                                            if word.isName {
-                                                Text("Name")
-                                                    .font(.caption2.weight(.semibold))
-                                                    .fixedSize()
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(Capsule().fill(Color.purple.opacity(0.22)))
-                                                    .foregroundStyle(.purple)
-                                            }
-
-                                            Image(systemName: "chevron.right")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                            .padding(12)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                    .fill(Color.primary.opacity(0.055))
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                            .strokeBorder(Color.primary.opacity(0.11), lineWidth: 1)
+                                                    )
+                                            )
                                         }
-                                        .padding(.vertical, 6)
-                                        .padding(.horizontal, 10)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
-                                    .help("\(word.displayHeadword) — \(word.kanaHead)\n\(word.primaryGloss)")
                                 }
                             }
+                            .padding(cardPadding)
                         }
-                        .padding(isDetailCompact ? 14 : 20)
                     }
-                } else if kanji.standaloneEntries.isEmpty {
-                    GlassCard(cornerRadius: 18, surface: .content) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "tray")
-                                .foregroundStyle(.secondary)
-                            Text(engine.includeNames
-                                 ? "No dictionary entries or proper names containing \(kanji.glyph) were found in the active database."
-                                 : "No standard dictionary words found for \(kanji.glyph). Enable \"Names\" in the top bar to search proper names.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Spacer()
+
+                    if !kanji.standaloneEntries.isEmpty {
+                        GlassCard(cornerRadius: 20, surface: .content) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("Standalone Dictionary Entries (\(kanji.glyph))")
+                                    .font(.headline)
+                                    .foregroundStyle(.secondary)
+
+                                ForEach(kanji.standaloneEntries, id: \.header.id) { entry in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        WrappingHStack(alignment: .center, horizontalSpacing: 10, verticalSpacing: 6) {
+                                            Text(entry.header.displayHeadword)
+                                                .font(.title2.weight(.bold))
+                                                .fixedSize()
+                                            if !entry.header.kanaHead.isEmpty && !hideKanaActive {
+                                                Text(entry.header.kanaHead)
+                                                    .font(.headline)
+                                                    .foregroundStyle(Color.accentColor)
+                                                    .fixedSize()
+                                            }
+                                            if !entry.header.kanaHead.isEmpty {
+                                                SpeakerButton(
+                                                    text: entry.header.kanaHead,
+                                                    variant: .compact,
+                                                    extraHelp: "Hear standalone pronunciation of \(entry.header.displayHeadword)"
+                                                )
+                                                .fixedSize()
+                                            }
+                                            if entry.header.pitchAccent != 255 && !hideKanaActive {
+                                                Text("[\(entry.header.pitchAccent)]")
+                                                    .font(.caption.monospacedDigit())
+                                                    .foregroundStyle(.secondary)
+                                                    .fixedSize()
+                                            }
+                                            Button {
+                                                engine.openWordEntry(entryId: entry.header.id)
+                                            } label: {
+                                                Label("Full Entry", systemImage: "arrow.up.forward.circle.fill")
+                                                    .font(.caption.weight(.semibold))
+                                                    .fixedSize()
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 5)
+                                                    .background(Capsule().fill(Color.primary.opacity(0.10)))
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+
+                                        if !hideGlossActive {
+                                            ForEach(entry.senses) { sense in
+                                                HStack(alignment: .top, spacing: 8) {
+                                                    Text("\(sense.id + 1).")
+                                                        .font(.subheadline.monospacedDigit().weight(.bold))
+                                                        .foregroundStyle(.secondary)
+                                                    Text(sense.enGlosses)
+                                                        .font(.body)
+                                                        .textSelection(.enabled)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if entry.header.id != kanji.standaloneEntries.last?.header.id {
+                                        Divider().opacity(0.3)
+                                    }
+                                }
+                            }
+                            .padding(cardPadding)
                         }
-                        .padding(18)
+                    }
+
+                    if !kanji.relatedWords.isEmpty {
+                        GlassCard(cornerRadius: 20, surface: .content) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    WrappingHStack(alignment: .center, horizontalSpacing: 8, verticalSpacing: 4) {
+                                        Text("Vocabulary & Compounds Containing \(kanji.glyph)")
+                                            .font(.headline)
+                                            .foregroundStyle(.secondary)
+                                            .help("Every dictionary word that contains this kanji, sorted by how often it appears in the corpus. Switch the view to only show words that start with, or end with, the kanji.")
+                                        Text("\(displayRelatedWords.count) of \(kanji.relatedWords.count) words")
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize()
+                                    }
+
+                                    Picker("Display mode", selection: $engine.kanjiRelatedMode) {
+                                        ForEach(KanjiRelatedDisplayMode.allCases) { mode in
+                                            Text(mode.id).tag(mode)
+                                        }
+                                    }
+                                    .pickerStyle(.segmented)
+                                    .fixedSize()
+                                    .help(engine.kanjiRelatedMode.help)
+                                }
+
+                                if displayRelatedWords.isEmpty {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "magnifyingglass")
+                                            .foregroundStyle(.secondary)
+                                        Text("No words \(engine.kanjiRelatedMode == .startsWith ? "start with" : "end with") \(kanji.glyph) in this view.")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } else {
+                                    ForEach(displayRelatedWords) { word in
+                                        Button {
+                                            engine.openWordEntry(entryId: word.id)
+                                        } label: {
+                                            Group {
+                                                if compactRelated {
+                                                    HStack(alignment: .center, spacing: 8) {
+                                                        VStack(alignment: .leading, spacing: 3) {
+                                                            WrappingHStack(alignment: .firstTextBaseline, horizontalSpacing: 8, verticalSpacing: 2) {
+                                                                Text(word.displayHeadword)
+                                                                    .font(.headline.weight(.bold))
+                                                                if !hideKanaActive && !word.kanaHead.isEmpty {
+                                                                    Text(word.kanaHead)
+                                                                        .font(.subheadline)
+                                                                        .foregroundStyle(Color.accentColor)
+                                                                }
+                                                                if word.isName {
+                                                                    Text("Name")
+                                                                        .font(.caption2.weight(.semibold))
+                                                                        .fixedSize()
+                                                                        .padding(.horizontal, 6)
+                                                                        .padding(.vertical, 2)
+                                                                        .background(Capsule().fill(Color.purple.opacity(0.22)))
+                                                                        .foregroundStyle(.purple)
+                                                                }
+                                                            }
+                                                            if !hideGlossActive && !word.primaryGloss.isEmpty {
+                                                                Text(word.primaryGloss)
+                                                                    .font(.subheadline)
+                                                                    .foregroundStyle(.secondary)
+                                                                    .lineLimit(2)
+                                                            }
+                                                        }
+                                                        Spacer(minLength: 4)
+                                                        Image(systemName: "chevron.right")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                } else {
+                                                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                                        Text(word.displayHeadword)
+                                                            .font(.headline.weight(.bold))
+                                                            .lineLimit(2)
+                                                            .frame(minWidth: 96, alignment: .leading)
+
+                                                        if !hideKanaActive {
+                                                            Text(word.kanaHead)
+                                                                .font(.subheadline)
+                                                                .foregroundStyle(Color.accentColor)
+                                                                .frame(minWidth: 110, alignment: .leading)
+                                                                .lineLimit(2)
+                                                        }
+
+                                                        if !hideGlossActive {
+                                                            Text(word.primaryGloss)
+                                                                .font(.subheadline)
+                                                                .foregroundStyle(.secondary)
+                                                                .lineLimit(2)
+                                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                        } else {
+                                                            Spacer(minLength: 4)
+                                                        }
+
+                                                        if word.isName {
+                                                            Text("Name")
+                                                                .font(.caption2.weight(.semibold))
+                                                                .fixedSize()
+                                                                .padding(.horizontal, 6)
+                                                                .padding(.vertical, 2)
+                                                                .background(Capsule().fill(Color.purple.opacity(0.22)))
+                                                                .foregroundStyle(.purple)
+                                                        }
+
+                                                        Image(systemName: "chevron.right")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                }
+                                            }
+                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, 10)
+                                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("\(word.displayHeadword) — \(word.kanaHead)\n\(word.primaryGloss)")
+                                    }
+                                }
+                            }
+                            .padding(cardPadding)
+                        }
+                    } else if kanji.standaloneEntries.isEmpty {
+                        GlassCard(cornerRadius: 18, surface: .content) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "tray")
+                                    .foregroundStyle(.secondary)
+                                Text(engine.includeNames
+                                     ? "No dictionary entries or proper names containing \(kanji.glyph) were found in the active database."
+                                     : "No standard dictionary words found for \(kanji.glyph). Enable \"Names\" in the top bar to search proper names.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .padding(18)
+                        }
                     }
                 }
-            }
-            .padding(isDetailCompact ? 14 : 28)
-            .textSelection(.enabled)
-            .contextMenu {
-                Button {
-                    engine.copyText(kanji.copyText)
-                } label: {
-                    Label("Copy Kanji", systemImage: "doc.on.doc")
-                }
-                Divider()
-                Button {
-                    engine.copyText(kanji.glyph)
-                } label: {
-                    Label("Copy Glyph", systemImage: "text.cursor")
+                .padding(outerPadding)
+                .frame(width: viewportWidth, alignment: .topLeading)
+                .textSelection(.enabled)
+                .contextMenu {
+                    Button {
+                        engine.copyText(kanji.copyText)
+                    } label: {
+                        Label("Copy Kanji", systemImage: "doc.on.doc")
+                    }
+                    Divider()
+                    Button {
+                        engine.copyText(kanji.glyph)
+                    } label: {
+                        Label("Copy Glyph", systemImage: "text.cursor")
+                    }
                 }
             }
         }
@@ -9178,42 +9315,45 @@ struct KanjiDetailView: View {
         }
     }
 
-    private var strokeVectorCard: some View {
+    private func strokeVectorCard(canvasSize: CGFloat, compact: Bool) -> some View {
         let totalStrokes = kanji.strokePolylines.count
         let shownStrokes = min(animatedStrokeCount, totalStrokes)
         let highlightActive = isPlayingStrokes || shownStrokes < totalStrokes
+        let btnWidth: CGFloat = compact ? 26 : 30
+        let btnHeight: CGFloat = compact ? 25 : 28
 
-        return GlassCard(cornerRadius: 24, surface: .content) {
-            VStack(spacing: 12) {
+        return GlassCard(cornerRadius: compact ? 18 : 24, surface: .content) {
+            VStack(spacing: compact ? 8 : 12) {
                 if totalStrokes == 0 {
                     VStack(spacing: 8) {
                         Text(kanji.glyph)
-                            .font(.system(size: 120, weight: .bold))
+                            .font(.system(size: min(120, canvasSize * 0.52), weight: .bold))
                             .foregroundStyle(.primary)
                         Text("No KanjiVG Stroke Data")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
-                    .frame(width: 240, height: 240)
+                    .frame(width: canvasSize, height: canvasSize)
                 } else {
                     KanjiVectorDiagram(
                         polylines: kanji.strokePolylines,
                         visibleCount: shownStrokes,
                         highlightLatest: highlightActive
                     )
-                    .frame(width: 240, height: 240)
+                    .frame(width: canvasSize, height: canvasSize)
 
-                    VStack(spacing: 8) {
+                    VStack(spacing: compact ? 6 : 8) {
                         Text("Stroke \(shownStrokes) / \(totalStrokes)")
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.secondary)
 
-                        HStack(spacing: 6) {
+                        HStack(spacing: compact ? 5 : 6) {
                             Button {
                                 stepStrokeBackward()
                             } label: {
                                 Image(systemName: "backward.frame.fill")
-                                    .frame(width: 30, height: 28)
+                                    .font(compact ? .caption2 : .body)
+                                    .frame(width: btnWidth, height: btnHeight)
                             }
                             .buttonStyle(.plain)
                             .background(Circle().fill(Color.primary.opacity(0.08)))
@@ -9229,8 +9369,10 @@ struct KanjiDetailView: View {
                                     systemImage: isPlayingStrokes ? "pause.fill" : "play.fill"
                                 )
                                 .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, compact ? 9 : 12)
+                                .padding(.vertical, compact ? 5 : 6)
                                 .background(Capsule().fill(Color.accentColor.opacity(0.24)))
                             }
                             .buttonStyle(.plain)
@@ -9240,7 +9382,8 @@ struct KanjiDetailView: View {
                                 stepStrokeForward()
                             } label: {
                                 Image(systemName: "forward.frame.fill")
-                                    .frame(width: 30, height: 28)
+                                    .font(compact ? .caption2 : .body)
+                                    .frame(width: btnWidth, height: btnHeight)
                             }
                             .buttonStyle(.plain)
                             .background(Circle().fill(Color.primary.opacity(0.08)))
@@ -9252,7 +9395,8 @@ struct KanjiDetailView: View {
                                 replayStrokesFromStart()
                             } label: {
                                 Image(systemName: "arrow.counterclockwise")
-                                    .frame(width: 30, height: 28)
+                                    .font(compact ? .caption2 : .body)
+                                    .frame(width: btnWidth, height: btnHeight)
                             }
                             .buttonStyle(.plain)
                             .background(Circle().fill(Color.primary.opacity(0.08)))
@@ -9262,21 +9406,21 @@ struct KanjiDetailView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(compact ? 12 : 20)
         }
     }
 
-    private var kanjiInfoCard: some View {
+    private func kanjiInfoCard(compactPadding: Bool, compactGlyph: Bool) -> some View {
         let radicalIds = RadicalCatalog.parseComponentRadicalIds(kanji.componentRadicals)
         let resolvedMeaning = kanji.meanings.isEmpty
             ? (kanji.standaloneEntries.first?.header.primaryGloss ?? kanji.unicodeBlockLabel)
             : kanji.meanings
 
-        return GlassCard(cornerRadius: 24, surface: .content) {
-            VStack(alignment: .leading, spacing: 14) {
+        return GlassCard(cornerRadius: compactPadding ? 18 : 24, surface: .content) {
+            VStack(alignment: .leading, spacing: compactPadding ? 11 : 14) {
                 let headerTitleCluster = HStack(alignment: .top, spacing: 12) {
                     Text(kanji.glyph)
-                        .font(.system(size: isHeaderActionCompact ? 44 : 52, weight: .bold))
+                        .font(.system(size: compactGlyph ? 44 : 52, weight: .bold))
                         .fixedSize()
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -9298,7 +9442,7 @@ struct KanjiDetailView: View {
                             }
                         } else {
                             Text(resolvedMeaning)
-                                .font(isHeaderActionCompact ? .title3.weight(.bold) : .title2.weight(.bold))
+                                .font(compactGlyph ? .title3.weight(.bold) : .title2.weight(.bold))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
@@ -9328,15 +9472,15 @@ struct KanjiDetailView: View {
                 }
                 .fixedSize()
 
-                if isHeaderActionCompact {
-                    VStack(alignment: .leading, spacing: 10) {
-                        headerTitleCluster
-                        headerActionCluster
-                    }
-                } else {
+                ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 12) {
                         headerTitleCluster
                         Spacer(minLength: 8)
+                        headerActionCluster
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        headerTitleCluster
                         headerActionCluster
                     }
                 }
@@ -9487,7 +9631,7 @@ struct KanjiDetailView: View {
                     }
                 }
             }
-            .padding(isDetailCompact ? 16 : 22)
+            .padding(compactPadding ? 16 : 22)
         }
     }
 
@@ -9636,11 +9780,6 @@ struct CompoundKanjiView: View {
     @FocusState private var isSearchFocused: Bool
     @State private var peekedKana: Bool = false
     @State private var peekedGloss: Bool = false
-    @State private var compoundWidth: CGFloat = 1000
-
-    private var isCompactLayout: Bool {
-        isRowCompact(compoundWidth, threshold: 600)
-    }
 
     /// Canonical multi-kanji compounds for the empty-state chips / on-screen search.
     private let exampleWords = ["漢字", "日本語", "勉強", "日本", "言葉"]
@@ -9672,36 +9811,42 @@ struct CompoundKanjiView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                searchRow
+        GeometryReader { viewportGeo in
+            let viewportWidth = max(1, viewportGeo.size.width)
+            let effectiveWidth = min(viewportWidth, 960)
+            let compact = effectiveWidth < 600
+            let stackActions = effectiveWidth < 560
 
-                if let notice = engine.compoundSearchNotice {
-                    Text(notice)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.orange)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 4)
-                }
+            ScrollView {
+                VStack(spacing: 16) {
+                    searchRow(compact: compact)
 
-                if let entry, !parts.isEmpty {
-                    headerCard(entry)
-                    readingInsightCard(entry)
-                    kanjiCards
-                } else if let entry {
-                    headerCard(entry)
-                    kanaNote
-                } else {
-                    emptyState
+                    if let notice = engine.compoundSearchNotice {
+                        Text(notice)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.orange)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 4)
+                    }
+
+                    if let entry, !parts.isEmpty {
+                        headerCard(entry, compact: compact, stackActions: stackActions)
+                        readingInsightCard(entry, compact: compact)
+                        kanjiCards(compact: compact)
+                    } else if let entry {
+                        headerCard(entry, compact: compact, stackActions: stackActions)
+                        kanaNote
+                    } else {
+                        emptyState
+                    }
                 }
-            }
-            .padding(isCompactLayout ? 14 : 20)
-            .measureWidth(into: $compoundWidth)
-            .frame(maxWidth: 960)
-            .frame(maxWidth: .infinity, alignment: .top)
-            .textSelection(.enabled)
-            .contextMenu {
-                copyMenu
+                .padding(compact ? 14 : 20)
+                .frame(maxWidth: 960)
+                .frame(width: viewportWidth, alignment: .top)
+                .textSelection(.enabled)
+                .contextMenu {
+                    copyMenu
+                }
             }
         }
         // The field is the primary input on this screen, so grab focus on arrival —
@@ -9755,23 +9900,23 @@ struct CompoundKanjiView: View {
 
     // MARK: Search row
 
-    private var searchRow: some View {
+    private func searchRow(compact: Bool) -> some View {
         GlassCard(cornerRadius: 16, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "square.split.2x2.fill")
                         .font(.title3)
                         .foregroundStyle(.secondary)
-                    TextField(isCompactLayout ? "Decompose a word… (e.g. 漢字)" : "Decompose a word…  (e.g. 漢字, 日本語, 勉強)", text: $wordQuery)
+                    TextField(compact ? "Decompose a word… (e.g. 漢字)" : "Decompose a word…  (e.g. 漢字, 日本語, 勉強)", text: $wordQuery)
                         .textFieldStyle(.plain)
-                        .font(isCompactLayout ? .callout : .title3)
+                        .font(compact ? .callout : .title3)
                         .focused($isSearchFocused)
                         .onSubmit { engine.decomposeWordQuery(wordQuery) }
                     Button("Decompose") {
                         engine.decomposeWordQuery(wordQuery)
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(isCompactLayout ? .small : .regular)
+                    .controlSize(compact ? .small : .regular)
                     .fixedSize()
                     .disabled(wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -9820,9 +9965,8 @@ struct CompoundKanjiView: View {
 
     // MARK: Header — the word with per-kanji ruby
 
-    private func headerCard(_ entry: EntryDetail) -> some View {
-        let stackActions = isRowCompact(compoundWidth, threshold: 560)
-        let pad: CGFloat = isCompactLayout ? 14 : 18
+    private func headerCard(_ entry: EntryDetail, compact: Bool, stackActions: Bool) -> some View {
+        let pad: CGFloat = compact ? 14 : 18
 
         let rubySection = Group {
             if entry.rubyCells.isEmpty {
@@ -9939,7 +10083,7 @@ struct CompoundKanjiView: View {
 
     // MARK: Reading insight — how the compound's reading assembles
 
-    private func readingInsightCard(_ entry: EntryDetail) -> some View {
+    private func readingInsightCard(_ entry: EntryDetail, compact: Bool) -> some View {
         // The honest "reading part" of a compound is the *ruby cell*, not a per-kanji
         // on-reading: the corpus bundles multi-kanji subwords (e.g. 日本→にほん) into a
         // single cell, so iterating per-kanji on-readings would misleadingly imply 日本語
@@ -9995,13 +10139,13 @@ struct CompoundKanjiView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(isCompactLayout ? 14 : 18)
+            .padding(compact ? 14 : 18)
         }
     }
 
     // MARK: Per-kanji component cards (the core)
 
-    private var kanjiCards: some View {
+    private func kanjiCards(compact: Bool) -> some View {
         GlassCard(cornerRadius: 20, surface: .content) {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Components (\(parts.count))", systemImage: "square.grid.2x2.fill")
@@ -10011,20 +10155,20 @@ struct CompoundKanjiView: View {
 
                 WrappingHStack(alignment: .top, horizontalSpacing: 12, verticalSpacing: 12) {
                     ForEach(parts) { part in
-                        kanjiCard(part)
+                        kanjiCard(part, compact: compact)
                     }
                 }
             }
-            .padding(isCompactLayout ? 14 : 18)
+            .padding(compact ? 14 : 18)
         }
     }
 
-    private func kanjiCard(_ part: WordKanjiDNA) -> some View {
+    private func kanjiCard(_ part: WordKanjiDNA, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Text(part.glyph)
-                    .font(.system(size: isCompactLayout ? 34 : 40, weight: .bold))
-                    .frame(width: isCompactLayout ? 50 : 58, height: isCompactLayout ? 50 : 58)
+                    .font(.system(size: compact ? 34 : 40, weight: .bold))
+                    .frame(width: compact ? 50 : 58, height: compact ? 50 : 58)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.primary.opacity(0.08))
@@ -10037,7 +10181,7 @@ struct CompoundKanjiView: View {
                              : (part.meanings.split(separator: ";").first.map(String.init) ?? "Kanji"))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(hideGlossActive ? .secondary : .primary)
-                            .lineLimit(1)
+                            .lineLimit(2)
                         if part.strokes > 0 {
                             Text("\(part.strokes)画")
                                 .font(.caption2.weight(.semibold))
@@ -10102,7 +10246,7 @@ struct CompoundKanjiView: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: isCompactLayout ? .infinity : nil, alignment: .leading)
+        .frame(maxWidth: compact ? .infinity : nil, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color.primary.opacity(0.05))
@@ -10579,7 +10723,6 @@ struct RadicalBuilderView: View {
 
 struct KanjiLookupView: View {
     @ObservedObject var engine: DaiJishowEngine
-    @State private var lookupWidth: CGFloat = 900
 
     private let skipPatterns: [(id: Int, title: String, subtitle: String, icon: String)] = [
         (1, "Left-Right (⿰)", "e.g. 明, 休, 時", "rectangle.split.2x1"),
@@ -10605,163 +10748,202 @@ struct KanjiLookupView: View {
     ]
 
     var body: some View {
-        let compactLookup = isRowCompact(lookupWidth, threshold: 680)
-        VStack(spacing: compactLookup ? 12 : 16) {
-            GlassCard(cornerRadius: 20, surface: .content) {
-                VStack(alignment: .leading, spacing: 14) {
-                    WrappingHStack(alignment: .center, horizontalSpacing: 12, verticalSpacing: 10) {
-                        if compactLookup {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
-                                    ForEach(KanjiLookupMode.allCases) { mode in
-                                        let active = (engine.kanjiLookupMode == mode)
-                                        Button {
-                                            engine.kanjiLookupMode = mode
-                                            engine.runKanjiLookup()
-                                        } label: {
-                                            Text(mode.rawValue)
-                                                .font(.caption.weight(active ? .bold : .medium))
-                                                .lineLimit(1)
-                                                .fixedSize(horizontal: true, vertical: false)
-                                                .padding(.horizontal, 11)
-                                                .padding(.vertical, 6)
-                                                .background(
-                                                    Capsule().fill(active ? Color.accentColor : Color.primary.opacity(0.08))
-                                                )
-                                                .foregroundStyle(active ? .white : .primary)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        } else {
-                            Picker("Lookup Mode", selection: $engine.kanjiLookupMode) {
-                                ForEach(KanjiLookupMode.allCases) { mode in
-                                    Text(mode.rawValue).tag(mode)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .frame(minWidth: 340, maxWidth: 540)
-                            .onChange(of: engine.kanjiLookupMode) { _, _ in
-                                engine.runKanjiLookup()
-                            }
-                        }
+        GeometryReader { viewportGeo in
+            let viewportWidth = max(1, viewportGeo.size.width)
+            let viewportHeight = max(1, viewportGeo.size.height)
+            let compactLookup = viewportWidth < 680
+            let isShortLandscape = viewportWidth > viewportHeight && viewportHeight < 480
 
-                        Picker("Sort By", selection: $engine.kanjiLookupSort) {
-                            ForEach(KanjiSortOrder.allCases) { order in
-                                Label(order.rawValue, systemImage: "arrow.up.arrow.down").tag(order)
-                            }
+            Group {
+                if isShortLandscape {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            lookupFilterCard(compactLookup: compactLookup)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 8)
+                            lookupResultsCard(compactLookup: compactLookup, scrollableInside: false)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 12)
                         }
-                        .frame(maxWidth: 195)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .onChange(of: engine.kanjiLookupSort) { _, _ in
-                            engine.runKanjiLookup()
-                        }
+                        .frame(width: viewportWidth)
                     }
+                } else {
+                    VStack(spacing: compactLookup ? 12 : 16) {
+                        lookupFilterCard(compactLookup: compactLookup)
+                            .padding(.horizontal, compactLookup ? 12 : 24)
+                            .padding(.top, compactLookup ? 8 : 14)
 
-                    modeControlsView
+                        lookupResultsCard(compactLookup: compactLookup, scrollableInside: true)
+                            .padding(.horizontal, compactLookup ? 12 : 24)
+                            .padding(.bottom, compactLookup ? 12 : 20)
+                    }
+                    .frame(width: viewportWidth, height: viewportHeight)
                 }
-                .padding(compactLookup ? 14 : 18)
             }
-            .padding(.horizontal, compactLookup ? 12 : 24)
-            .padding(.top, compactLookup ? 8 : 14)
-
-            GlassCard(cornerRadius: 20, surface: .content) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Indexed Kanji Results (\(engine.kanjiLookupResults.count))")
-                            .font(.headline)
-                        Spacer()
-                        if !compactLookup {
-                            Text("Tap any kanji (or press Enter) for strokes, readings & compounds")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    if engine.kanjiLookupResults.isEmpty {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            VStack(spacing: 8) {
-                                Image(systemName: "magnifyingglass")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.secondary)
-                                Text("No kanji matched the current \(engine.kanjiLookupMode.rawValue) filter.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-                        Spacer()
-                    } else {
-                        ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: compactLookup ? 74 : 92), spacing: 10)], spacing: 10) {
-                                ForEach(engine.kanjiLookupResults) { item in
-                                    Button {
-                                        engine.openKanjiDetail(codepoint: item.codepoint)
-                                    } label: {
-                                        VStack(spacing: 3) {
-                                            HStack(spacing: 4) {
-                                                Text("\(item.strokes)画")
-                                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
-                                                    .minimumScaleFactor(0.8)
-                                                Spacer(minLength: 2)
-                                                if !item.gradeLabel.isEmpty {
-                                                    Text(item.gradeLabel)
-                                                        .font(.system(size: 10, weight: .bold))
-                                                        .foregroundStyle(Color.accentColor)
-                                                        .lineLimit(1)
-                                                        .minimumScaleFactor(0.8)
-                                                } else if !item.jlptLabel.isEmpty {
-                                                    Text(item.jlptLabel)
-                                                        .font(.system(size: 10, weight: .bold))
-                                                        .foregroundStyle(.green)
-                                                        .lineLimit(1)
-                                                        .minimumScaleFactor(0.8)
-                                                }
-                                            }
-                                            .padding(.horizontal, 6)
-
-                                            Text(item.glyph)
-                                                .font(.system(size: compactLookup ? 28 : 34, weight: .bold))
-                                                .foregroundStyle(.primary)
-
-                                            Text(item.primaryReading.isEmpty ? (item.meanings.split(separator: ";").first.map(String.init) ?? "") : item.primaryReading)
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                                .padding(.horizontal, 4)
-                                        }
-                                        .frame(maxWidth: .infinity, minHeight: compactLookup ? 78 : 88)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .fill(Color.primary.opacity(0.07))
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                                                )
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help("\(item.glyph) • \(item.meanings)")
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(compactLookup ? 14 : 18)
-            }
-            .padding(.horizontal, compactLookup ? 12 : 24)
-            .padding(.bottom, compactLookup ? 12 : 20)
         }
-        .measureWidth(into: $lookupWidth)
         .onAppear {
             if engine.kanjiLookupResults.isEmpty {
                 engine.runKanjiLookup()
             }
+        }
+    }
+
+    private func lookupFilterCard(compactLookup: Bool) -> some View {
+        GlassCard(cornerRadius: 20, surface: .content) {
+            VStack(alignment: .leading, spacing: 14) {
+                WrappingHStack(alignment: .center, horizontalSpacing: 12, verticalSpacing: 10) {
+                    if compactLookup {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(KanjiLookupMode.allCases) { mode in
+                                    let active = (engine.kanjiLookupMode == mode)
+                                    Button {
+                                        engine.kanjiLookupMode = mode
+                                        engine.runKanjiLookup()
+                                    } label: {
+                                        Text(mode.rawValue)
+                                            .font(.caption.weight(active ? .bold : .medium))
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                            .padding(.horizontal, 11)
+                                            .padding(.vertical, 6)
+                                            .background(
+                                                Capsule().fill(active ? Color.accentColor : Color.primary.opacity(0.08))
+                                            )
+                                            .foregroundStyle(active ? .white : .primary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    } else {
+                        Picker("Lookup Mode", selection: $engine.kanjiLookupMode) {
+                            ForEach(KanjiLookupMode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(minWidth: 340, maxWidth: 540)
+                        .onChange(of: engine.kanjiLookupMode) { _, _ in
+                            engine.runKanjiLookup()
+                        }
+                    }
+
+                    Picker("Sort By", selection: $engine.kanjiLookupSort) {
+                        ForEach(KanjiSortOrder.allCases) { order in
+                            Label(order.rawValue, systemImage: "arrow.up.arrow.down").tag(order)
+                        }
+                    }
+                    .frame(maxWidth: 195)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onChange(of: engine.kanjiLookupSort) { _, _ in
+                        engine.runKanjiLookup()
+                    }
+                }
+
+                modeControlsView
+            }
+            .padding(compactLookup ? 14 : 18)
+        }
+    }
+
+    private func lookupResultsCard(compactLookup: Bool, scrollableInside: Bool) -> some View {
+        let gridContent = LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: compactLookup ? 74 : 92), spacing: 10)],
+            spacing: 10
+        ) {
+            ForEach(engine.kanjiLookupResults) { item in
+                Button {
+                    engine.openKanjiDetail(codepoint: item.codepoint)
+                } label: {
+                    VStack(spacing: 3) {
+                        HStack(spacing: 4) {
+                            Text("\(item.strokes)画")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 2)
+                            if !item.gradeLabel.isEmpty {
+                                Text(item.gradeLabel)
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Color.accentColor)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            } else if !item.jlptLabel.isEmpty {
+                                Text(item.jlptLabel)
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.green)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+
+                        Text(item.glyph)
+                            .font(.system(size: compactLookup ? 28 : 34, weight: .bold))
+                            .foregroundStyle(.primary)
+
+                        Text(item.primaryReading.isEmpty ? (item.meanings.split(separator: ";").first.map(String.init) ?? "") : item.primaryReading)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 4)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: compactLookup ? 78 : 88)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.primary.opacity(0.07))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("\(item.glyph) • \(item.meanings)")
+            }
+        }
+
+        return GlassCard(cornerRadius: 20, surface: .content) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Indexed Kanji Results (\(engine.kanjiLookupResults.count))")
+                        .font(.headline)
+                    Spacer()
+                    if !compactLookup {
+                        Text("Tap any kanji (or press Enter) for strokes, readings & compounds")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if engine.kanjiLookupResults.isEmpty {
+                    if scrollableInside { Spacer() }
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                            Text("No kanji matched the current \(engine.kanjiLookupMode.rawValue) filter.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, scrollableInside ? 0 : 24)
+                    if scrollableInside { Spacer() }
+                } else if scrollableInside {
+                    ScrollView {
+                        gridContent
+                    }
+                } else {
+                    gridContent
+                }
+            }
+            .padding(compactLookup ? 14 : 18)
         }
     }
 

@@ -1,6 +1,9 @@
 import SwiftUI
 import DaiJishowCore
 import DaiJishowMorph
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension Notification.Name {
     static let daiJishowOpenSettings = Notification.Name("DaiJishowOpenSettings")
@@ -241,7 +244,8 @@ struct IOSWorkspaceView: View {
                         regularSearchDropdown(availableWidth: currentWidth)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: max(1, currentWidth))
+                .frame(maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if !hideWorkspaceChrome {
                         if isCompactWorkspace {
@@ -256,7 +260,7 @@ struct IOSWorkspaceView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !hideWorkspaceChrome {
                         if isCompactWorkspace {
-                            compactBottomArea(highContrast: highContrast)
+                            compactBottomArea(availableWidth: currentWidth, highContrast: highContrast)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         } else if !engine.history.isEmpty {
                             regularBreadcrumbViewer
@@ -273,6 +277,9 @@ struct IOSWorkspaceView: View {
                     compactSearchOverlay(highContrast: highContrast)
                         .zIndex(40)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                        .task {
+                            await ensureCompactSearchFieldFocused()
+                        }
                 }
 
                 if engine.isZStackOpen {
@@ -334,7 +341,7 @@ struct IOSWorkspaceView: View {
             if isCompactWorkspace {
                 openCompactSearch()
             } else if engine.activeScreen != .compoundKanji {
-                isRegularSearchFocused = true
+                focusRegularSearchField()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .daiJishowOpenSettings)) { _ in
@@ -483,6 +490,10 @@ struct IOSWorkspaceView: View {
                             Image(systemName: "magnifyingglass")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    focusRegularSearchField()
+                                }
                                 .accessibilityHidden(true)
 
                             TextField(searchPlaceholder, text: $engine.searchQuery)
@@ -490,6 +501,7 @@ struct IOSWorkspaceView: View {
                                 .textFieldStyle(.plain)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .focused($isRegularSearchFocused)
                                 .onChange(of: engine.searchQuery) { _, _ in
                                     engine.performSearch()
@@ -1344,20 +1356,36 @@ struct IOSWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func compactBottomArea(highContrast: Bool) -> some View {
+    private func compactBottomArea(availableWidth: CGFloat, highContrast: Bool) -> some View {
         if isShortLandscape {
             compactLandscapeBottomBar(highContrast: highContrast)
         } else {
+            let scrimBase: Color = colorScheme == .dark
+                ? Color(red: 0.07, green: 0.09, blue: 0.14)
+                : Color(red: 0.77, green: 0.80, blue: 0.85)
             VStack(spacing: 6) {
                 if !engine.history.isEmpty && !(isPortraitWorkspace && engine.activeScreen == .fisheye) {
                     compactBreadcrumbStrip(highContrast: highContrast)
                 }
 
-                compactScreenDock(highContrast: highContrast)
+                compactScreenDock(availableWidth: availableWidth, highContrast: highContrast)
             }
             .padding(.horizontal, 12)
-            .padding(.top, 4)
+            .padding(.top, 8)
             .padding(.bottom, 6)
+            .background {
+                LinearGradient(
+                    colors: [
+                        scrimBase.opacity(0.0),
+                        scrimBase.opacity(reduceTransparency ? 0.96 : 0.70),
+                        scrimBase.opacity(reduceTransparency ? 1.0 : 0.92)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
         }
     }
 
@@ -1568,8 +1596,9 @@ struct IOSWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func compactScreenDock(highContrast: Bool) -> some View {
-        let useEqualWidthTabs = workspaceWidth > 0 && workspaceWidth < 520
+    private func compactScreenDock(availableWidth: CGFloat, highContrast: Bool) -> some View {
+        let effectiveWidth = availableWidth > 0 ? availableWidth : workspaceWidth
+        let useEqualWidthTabs = effectiveWidth > 0 && effectiveWidth < 520
 
         Group {
             if useEqualWidthTabs {
@@ -1796,15 +1825,65 @@ struct IOSWorkspaceView: View {
 
     // MARK: - iPhone / Compact Omni-Search Overlay
 
+    private func focusRegularSearchField() {
+        #if canImport(UIKit)
+        if isRegularSearchFocused && !djActiveWindowHasFirstResponderTextField() {
+            isRegularSearchFocused = false
+            DispatchQueue.main.async {
+                isRegularSearchFocused = true
+            }
+            return
+        }
+        #endif
+        isRegularSearchFocused = true
+    }
+
+    private func focusCompactSearchField() {
+        #if canImport(UIKit)
+        if isCompactSearchFieldFocused && !djActiveWindowHasFirstResponderTextField() {
+            isCompactSearchFieldFocused = false
+            DispatchQueue.main.async {
+                if isCompactSearchPresented {
+                    isCompactSearchFieldFocused = true
+                }
+            }
+            return
+        }
+        #endif
+        isCompactSearchFieldFocused = true
+    }
+
+    @MainActor
+    private func ensureCompactSearchFieldFocused() async {
+        // Yield briefly so the inserted TextField is attached to the UIKit window hierarchy.
+        try? await Task.sleep(for: .milliseconds(30))
+        guard isCompactSearchPresented, !Task.isCancelled else { return }
+        focusCompactSearchField()
+
+        // Re-verify once the overlay entrance spring animation completes (~0.28s).
+        try? await Task.sleep(for: .milliseconds(280))
+        guard isCompactSearchPresented, !Task.isCancelled else { return }
+        #if canImport(UIKit)
+        if !djActiveWindowHasFirstResponderTextField() {
+            isCompactSearchFieldFocused = false
+            await Task.yield()
+            guard isCompactSearchPresented, !Task.isCancelled else { return }
+            isCompactSearchFieldFocused = true
+        }
+        #else
+        if !isCompactSearchFieldFocused {
+            isCompactSearchFieldFocused = true
+        }
+        #endif
+    }
+
     private func openCompactSearch() {
         if !engine.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
             engine.performSearch()
         }
+        isCompactSearchFieldFocused = false
         djWithAnimation(reduceMotion, .spring(response: 0.28, dampingFraction: 0.88)) {
             isCompactSearchPresented = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            isCompactSearchFieldFocused = true
         }
     }
 
@@ -1835,12 +1914,17 @@ struct IOSWorkspaceView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                focusCompactSearchField()
+                            }
 
                         TextField("Kanji, kana, romaji, English…", text: $engine.searchQuery)
                             .font(.body)
                             .textFieldStyle(.plain)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .focused($isCompactSearchFieldFocused)
                             .onChange(of: engine.searchQuery) { _, _ in
                                 engine.performSearch()
@@ -2571,3 +2655,30 @@ struct IOSWorkspaceView: View {
         .padding()
     }
 }
+#if canImport(UIKit)
+private extension UIView {
+    func djFindFirstResponder() -> UIView? {
+        if isFirstResponder { return self }
+        for subview in subviews {
+            if let found = subview.djFindFirstResponder() {
+                return found
+            }
+        }
+        return nil
+    }
+}
+
+@MainActor
+private func djActiveWindowHasFirstResponderTextField() -> Bool {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    for scene in scenes where scene.activationState == .foregroundActive {
+        for window in scene.windows where window.isKeyWindow {
+            if window.djFindFirstResponder() is UITextField {
+                return true
+            }
+        }
+    }
+    return false
+}
+#endif
+

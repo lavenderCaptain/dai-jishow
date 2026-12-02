@@ -686,15 +686,13 @@ struct StudyLibraryView: View {
                         .background(Capsule().fill((item.kind == .word ? Color.accentColor : Color.orange).opacity(0.16)))
 
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
+                        WrappingHStack(alignment: .firstTextBaseline, horizontalSpacing: 8, verticalSpacing: 2) {
                             Text(item.headword)
                                 .font(.title3.weight(.bold))
-                                .lineLimit(1)
                             if engine.recallMode != .hideKana && !item.reading.isEmpty {
                                 Text(item.reading)
                                     .font(.subheadline)
                                     .foregroundStyle(Color.accentColor)
-                                    .lineLimit(1)
                             }
                             if !item.formattedPitch.isEmpty, engine.recallMode != .hideKana {
                                 Text(item.formattedPitch)
@@ -710,7 +708,6 @@ struct StudyLibraryView: View {
                                 Text(item.metadata)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
                             }
                         }
                         if engine.recallMode != .hideGloss && !item.gloss.isEmpty {

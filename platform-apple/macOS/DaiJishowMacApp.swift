@@ -278,7 +278,8 @@ struct MainWorkspaceView: View {
                         searchResultsDropdown(availableWidth: currentWidth)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: max(1, currentWidth))
+                .frame(maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if !hideWorkspaceChrome {
                         frostedTopBar(availableWidth: currentWidth, highContrast: highContrast)
