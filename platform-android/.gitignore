@@ -1,0 +1,16 @@
+# Android Studio / IntelliJ local state
+.idea/
+*.iml
+captures/
+
+# CMake / NDK native build caches
+.cxx/
+
+# Gradle & build outputs
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+.DS_Store
